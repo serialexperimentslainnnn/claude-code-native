@@ -383,7 +383,9 @@ claude.ai/code or the mobile app; the guard still decides first, on this machine
 
 Keyboard: `Enter` send · `Shift+Enter` newline · `Esc` close a menu or interrupt · `Ctrl/Cmd+F` find ·
 `Ctrl/Cmd+O` fold all reasoning · `/` the slash-command palette · `Tab` on an empty composer takes the
-suggested next prompt.
+suggested next prompt · `↑`/`↓` recall this chat's earlier prompts (on the first or last line of the box) ·
+`Ctrl+Shift+↓`/`Ctrl+Shift+↑` fold and unfold the input area, to give the transcript the room — typing
+anywhere unfolds it again.
 
 ## Security
 
@@ -431,7 +433,7 @@ through the IDE's account, and to the public Marketplace API when you ask about 
 | **Restore open chats on startup** | on | Start with a single empty chat |
 | **Allowed / disallowed tools**, **Always-allowed tools** | empty | Stop being asked about a tool; the guard still decides first |
 | **Environment variables**, **Source script** | empty | Seed the binary's environment; the script runs at session start behind a per-project trust prompt |
-| **Custom MCP servers** | empty | Your own servers as a JSON object, merged into one `--mcp-config` |
+| **Custom MCP servers** | empty | Your own servers as a JSON object of name → config, merged into one `--mcp-config`; Claude's own `mcpServers` block can be pasted as it is |
 | **Advanced launch** | flags omitted | `--max-turns`, `--max-budget-usd`, `--fallback-model`, `--add-dir`, betas, strict MCP config |
 
 Settings are per IDE installation and per project; credentials and host tokens are global. **Transfer**
@@ -480,6 +482,7 @@ comments, one gateway file per external plugin, the guard off limits — are in
 - [`docs/FAQ.md`](docs/FAQ.md) · [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) · [`docs/BINARY_COMPAT.md`](docs/BINARY_COMPAT.md)
 - [`docs/RELEASE_PROCEDURE.md`](docs/RELEASE_PROCEDURE.md) · [`docs/BRANCHING.md`](docs/BRANCHING.md) · [`docs/CI_SETUP.md`](docs/CI_SETUP.md)
 - [`docs/adr/`](docs/adr) — the decisions, the threat model among them
+- [`docs/BUILD_NOTES.md`](docs/BUILD_NOTES.md) · [`docs/SCRIPT_NOTES.md`](docs/SCRIPT_NOTES.md) · [`docs/PAGE_NOTES.md`](docs/PAGE_NOTES.md) — the reasons behind the build, the scripts, the page shell and the descriptors, which carry no comments
 - [`CHANGELOG.md`](CHANGELOG.md) · [`RELEASE_NOTES.md`](RELEASE_NOTES.md)
 
 ## Licence and attribution

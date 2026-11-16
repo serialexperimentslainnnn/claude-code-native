@@ -4,6 +4,88 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **The model's name and version are shown once Claude is connected**, not its tagline. The label took
+  whatever came before ` · ` in the catalog's description, so a description that carries only a tagline
+  ("Fastest for quick answers") became the label. It now takes the description's segment that names the
+  model with a version, else a display name or the id's derived name that carries a version, and never a
+  bare description.
+- **A chat tab starts when the credential check cannot answer at once.** With a source script configured,
+  or once the binary's own login had aged out of the cache, the tab stayed idle and queued prompts never
+  ran. The full check now runs off the UI thread, then the session launches or the sign-in card appears.
+- **A restart can no longer be driven by the process it replaced.** Output still buffered in the old
+  `claude` process is dropped instead of reaching the new turn, an old launch can no longer orphan the
+  new process, and "Claude Code ready." is shown only for the current launch.
+- **A resumed chat keeps its conversation when the launch fails early.** An auth error, a network failure
+  or a crash on resume used to start a new conversation silently; that now happens only when the
+  conversation's transcript no longer exists.
+- **A prompt sent while the session cannot start is no longer lost.** It waits in the queue with its
+  attachments and goes when the session is ready. `/btw` with no running session says to ask again
+  instead of being sent as a normal prompt.
+- **The CLI is never left waiting on a control request.** A request the plugin cannot read, or one in a
+  line over the size cap, is answered with an error; the last line of a process that exits without a
+  newline is no longer dropped.
+- **A permission or question card is answered once.** Its buttons disable on the first click, and Submit
+  on a question is enabled only when every question has an answer (Other needs its text).
+- **Closed chats are released from memory**, and a chat no longer keeps the live output of the other
+  chats' tools.
+- **Changing several launch settings at once restarts the session once, with the new settings.**
+- **The folded input no longer takes keys from the control that has the focus.** Space on a card option
+  chooses it; typing unfolds only while the transcript has the focus, and a plain `↑` no longer does. The
+  strip says a card is waiting as soon as it arrives.
+- **Prompt recall**: `↑` recalls only with the caret at the very start of the box and `↓` at its end, so a
+  wrapped line can be walked; the Git chat recalls its own prompts; the box never shows "undefined".
+- **Custom MCP Servers accepts Claude's own `{ "mcpServers": { … } }`**: the wrapper is removed on Apply.
+  A config that is not an object of server configs is refused with the entry at fault, and the hint shows
+  a complete `stdio` and `http` example (`http`, not `streamable-http`).
+- **IDE tools** (the plugin's MCP servers): a tool refuses an argument it does not take instead of
+  ignoring it; `read_file` returns the lines that fit and says where it stopped instead of a header with
+  no content; `find_files` matches a glob with a directory part (`**/*.kt`, `src/*.kt`); `search_text`,
+  `find_files` and `list_directory` report `truncated` only when something was left out; `run_tests` runs
+  a test file in the `test` task; `hierarchy` reports the method around a call, not a local variable or a
+  lambda.
+- **Answers appear as they stream.** Streamed text was shown only when the next event arrived, so a long
+  block could appear at once; it is now flushed every 50 ms.
+- **A chat whose process has ended stops polling.** The quota timer and the agent scan no longer keep
+  running on a dead session.
+- **A session history with a damaged character still opens.** One undecodable byte in a transcript costs
+  one character instead of hiding the whole conversation.
+- **Launching through a `.cmd` wrapper on Windows no longer truncates the arguments.** When the launch
+  has to pass through cmd.exe, the system prompt travels in a file.
+- **The transcript, the readout and the tab bar repaint only what changed.** With a find query open, a
+  new message re-highlights its own rows; the tab bar keeps the keyboard focus when it is redrawn.
+- **Assistive technology**: the chosen option of a question is exposed as pressed and grouped under its
+  question, the free-text answer is labelled, and the crosses that remove a queued prompt, remove an
+  attachment or close the find bar are real buttons, reachable by keyboard.
+- **IDE tools** (the plugin's MCP servers): every `max` has a ceiling of 1000; `file_outline` takes `max`
+  and reports `truncated`; `problems` on several files answers within its own timeout, file by file,
+  instead of failing whole; background jobs nobody collects are dropped after ten minutes.
+
+### Security
+- **The diff containment check resolves symbolic links and junctions on Windows.** A link inside the
+  project that points outside it no longer counts as inside, and a dangling link is refused.
+- **MCP server configs no longer travel on the `claude` command line.** The config, `Authorization`
+  headers included, is written to a file only the current user can read and removed when the process
+  ends; the command line carries the path.
+
+### Added
+- **Every question Claude asks ends with an Other choice.** Picking it opens a text field, and the answer
+  sent back is what was typed, joined with any options also chosen on a multi-select. An `Other` the model
+  supplied itself is folded into this one, so the card never shows two.
+- **↑ and ↓ recall the prompts already sent in this chat.** ↑ works with the caret on the box's first line
+  and ↓ on its last, so a multi-line prompt stays editable; the draft in progress comes back past the
+  newest entry. The history is the chat's own transcript, so nothing new is stored.
+- **The input area folds away.** A toggle at the top of the dock, or `Ctrl+Shift+↓`, hides the prompt box
+  and its controls and leaves a one-line strip that tells what Claude is doing; `Ctrl+Shift+↑`, the strip's
+  button or simply typing brings it back. Permission and question cards stay visible while folded.
+
+### Changed
+- **Your own messages stand out in the transcript**: tinted text, an accented "You" and a thin accent bar
+  on the left edge, all taken from the theme, so they follow light and dark themes. Still a row, not a
+  card.
+
 ## [6.0.1] — 2026-09-22
 
 ### Fixed

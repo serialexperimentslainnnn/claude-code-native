@@ -6,8 +6,9 @@ how to verify, and what you must not do.
 
 Division of labour, so neither file rots:
 
-- **[`CLAUDE.md`](CLAUDE.md)** — the *architecture*: what the plugin is, the protocol contract, the
-  collaborator layout, and the history of why things are the way they are. Read it before changing code.
+- **[`CLAUDE.md`](CLAUDE.md)** — the absolute prohibitions. Read it first.
+- **[`DIRECTIVES.md`](DIRECTIVES.md)** — the standing directives and the *architecture*: what the plugin is,
+  the protocol contract and the collaborator layout. Read it before changing code.
 - **`AGENTS.md`** (this file) — the *operations*: commands, gates, conventions, boundaries.
 - **[`docs/adr/`](docs/adr/README.md)** — the decisions that are hard to reverse or easy to reverse by
   accident. If a change contradicts an ADR, the ADR is updated in the same change or the change is wrong.
@@ -18,8 +19,15 @@ Division of labour, so neither file rots:
 |---|---|---|
 | JDK | **21**, the JetBrains Runtime | `export JAVA_HOME=~/.jdks/jbr-21.0.11` (or your JBR 21). The IDE runs on JBR 21 — that is the ceiling, not a preference. |
 | Gradle | wrapper, **9.5.1** | Always `./gradlew`, never a system Gradle. |
-| Node | any current LTS | Frontend tests only. Nothing from npm ships in the plugin. |
+| Node | any current LTS | Frontend tests, and on Windows the launcher of the fake `claude`. Nothing from npm ships in the plugin. |
+| Python | 3 | The fake `claude` of the integration tier (`bin/fake-claude`) is a Python script. Linux and macOS run it by its shebang; Windows runs it through `bin/fake-claude.cmd`, node and the `py` launcher. |
 | `claude` binary | preinstalled, on `PATH` or `~/.local/bin` | Required at *runtime* by the plugin and by `checkDrift`. The plugin never downloads one. |
+
+Windows is a supported development platform: both suites are green there. Five tests that assert POSIX
+file permissions are skipped where the filesystem has none, and say so.
+
+The Gradle daemon is pinned to Java 21 (`gradle/gradle-daemon-jvm.properties`), so the gates run whatever
+JDK launches the wrapper.
 
 Every Gradle command below assumes `JAVA_HOME` is set. A wrong or missing `JAVA_HOME` fails with
 `ERROR: JAVA_HOME is set to an invalid directory` — note the **uppercase** ERROR, which a lowercase-only grep
@@ -29,7 +37,10 @@ will miss and report as a successful build.
 
 ```sh
 ./gradlew test                 # unit + headless component + integration. The gate.
+./gradlew test --tests "dev.lain.claudejb.model.mcp.BatchTest"   # one class; a * glob works too
+./gradlew integrationTest      # only the headless + fake-claude integration packages
 npm test                       # frontend tests (vitest + jsdom) over the real resources/jcef/*.js
+npm run build && npx vitest run src/test/frontend/chat   # one directory or file of the frontend suite
 ./gradlew detekt spotlessCheck # static analysis + formatting, both gated in CI
 npm run lint && npm run format:check   # the same two, for the shipped JCEF JavaScript
 ./gradlew buildPlugin          # → build/distributions/*.zip
@@ -38,6 +49,9 @@ npm run lint && npm run format:check   # the same two, for the shipped JCEF Java
 ./gradlew checkDrift           # protocol drift vs the live binary + SDK (updates both, then reports)
 ./gradlew koverHtmlReport      # coverage (koverVerify is the gate, and runs with `test` in CI)
 ```
+
+Inside Claude Code Native, the same builds and tests go through the IDE's `run` server rather than Gradle by
+hand.
 
 Test counts are deliberately not written here: they change every release and a number in a runbook is a
 claim nobody re-checks. `./gradlew test` and `npm test` report their own.
@@ -152,8 +166,8 @@ enforced rather than trusted.
 
 The architectural rules — `ClaudeSession` stays a delegating orchestrator, never mirror raw CLI output,
 diffs stay native while everything else is the JCEF web app, no Swing in the UI — live in
-**[`CLAUDE.md`](CLAUDE.md)** and are **not repeated here**. Two documents saying the same thing is how both
-end up stale, and CLAUDE.md is the one that carries the reasoning. Read it; the rules below are the ones
+**[`DIRECTIVES.md`](DIRECTIVES.md)** and are **not repeated here**. Two documents saying the same thing is how
+both end up stale, and DIRECTIVES.md is the one that carries the reasoning. Read it; the rules below are the ones
 that are about *working*, not about the design.
 
 - **Frontend changes need frontend tests.** The JS↔CSS class contract test exists because a missing CSS rule

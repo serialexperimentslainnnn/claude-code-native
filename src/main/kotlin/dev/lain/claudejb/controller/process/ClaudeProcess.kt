@@ -7,6 +7,7 @@ import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Key
+import com.intellij.util.concurrency.AppExecutorUtil
 import dev.lain.claudejb.model.protocol.ClaudeEvent
 import dev.lain.claudejb.model.protocol.parse.ProtocolParser
 import dev.lain.claudejb.util.LogRedaction
@@ -24,14 +25,16 @@ class ClaudeProcess(
     private val extraEnv: Map<String, String> = emptyMap(),
 ) {
     private val log = thisLogger()
-    private val writeLock = Any()
-    private val stdoutBuffer = StringBuilder()
+    private val stdin = StdinWriter(AppExecutorUtil.createBoundedApplicationPoolExecutor("Claude stdin", 1))
+    private val stdoutLines = StdoutLines(MAX_LINE_LENGTH)
     private var stderrLines = 0
 
     private companion object {
         const val MAX_LINE_LENGTH = 16 * 1024 * 1024
 
         const val STDERR_LINES_AT_WARN = 200
+
+        const val OVERSIZED = "oversized line"
     }
 
     @Volatile
@@ -40,20 +43,11 @@ class ClaudeProcess(
     fun start() {
         LogRedaction.remember(extraEnv)
         val nodeScript = ClaudeBinaryLocator.resolveNodeScript(binary)
-        val commandLine = (
-            if (nodeScript != null) {
-                GeneralCommandLine(ClaudeBinaryLocator.locateNode(binary, nodeOverride))
-                    .withParameters(nodeScript.absolutePath).withParameters(args)
-            } else {
-                GeneralCommandLine(binary.absolutePath).withParameters(args)
-            }
-            )
-            .withWorkDirectory(workDir)
-            .withCharset(StandardCharsets.UTF_8)
-            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            .withEnvironment(extraEnv)
-
-        val processHandler = KillableProcessHandler(commandLine)
+        val throughShell = nodeScript == null && ClaudeBinaryLocator.isBatch(binary)
+        val files = LaunchFiles.externalise(args, promptToFile = throughShell)
+        val processHandler = runCatching { KillableProcessHandler(commandLine(nodeScript, files.args)) }
+            .onFailure { files.discard() }
+            .getOrThrow()
         processHandler.setShouldDestroyProcessRecursively(true)
         processHandler.addProcessListener(object : ProcessListener {
             override fun onTextAvailable(event: ProcessEvent, outputType: Key<*>) {
@@ -66,12 +60,27 @@ class ClaudeProcess(
 
             override fun processTerminated(event: ProcessEvent) {
                 log.info("claude terminated, exitCode=${event.exitCode}")
+                stdoutLines.finish()?.let(::handleLine)
+                files.discard()
                 onTerminated(event.exitCode)
             }
         })
         handler = processHandler
         processHandler.startNotify()
         log.info("claude started: ${binary.name} (${args.size} args)")
+    }
+
+    private fun commandLine(nodeScript: File?, launchArgs: List<String>): GeneralCommandLine {
+        val command = if (nodeScript != null) {
+            GeneralCommandLine(ClaudeBinaryLocator.locateNode(binary, nodeOverride)).withParameters(nodeScript.absolutePath)
+        } else {
+            GeneralCommandLine(binary.absolutePath)
+        }
+        return command.withParameters(launchArgs)
+            .withWorkDirectory(workDir)
+            .withCharset(StandardCharsets.UTF_8)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+            .withEnvironment(extraEnv)
     }
 
     private fun consumeStderr(text: String) {
@@ -84,30 +93,26 @@ class ClaudeProcess(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private fun consumeStdout(text: String) {
-        val lines = ArrayList<String>()
-        synchronized(stdoutBuffer) {
-            stdoutBuffer.append(text)
-            var start = 0
-            var newline = stdoutBuffer.indexOf("\n", start)
-            while (newline >= 0) {
-                lines.add(stdoutBuffer.substring(start, newline))
-                start = newline + 1
-                newline = stdoutBuffer.indexOf("\n", start)
-            }
-            if (start > 0) stdoutBuffer.delete(0, start)
-            if (stdoutBuffer.length > MAX_LINE_LENGTH) {
-                log.warn("Dropping oversized claude stdout line (${stdoutBuffer.length} bytes > $MAX_LINE_LENGTH cap, no newline)")
-                stdoutBuffer.setLength(0)
+        stdoutLines.feed(text).forEach { out ->
+            when (out) {
+                is StdoutLines.Out.Line -> handleLine(out.text)
+                is StdoutLines.Out.Dropped -> dropOversized(out)
             }
         }
-        for (line in lines) {
-            try {
-                ProtocolParser.parse(line).forEach(onEvent)
-            } catch (e: Exception) {
-                log.warn("Failed to handle a ${line.length}-char claude line", e)
-            }
+    }
+
+    private fun dropOversized(out: StdoutLines.Out.Dropped) {
+        log.warn("Dropping oversized claude stdout line (${out.length} chars > $MAX_LINE_LENGTH cap, no newline)")
+        out.controlRequestId?.let { onEvent(ClaudeEvent.UnsupportedControlRequest(it, OVERSIZED)) }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun handleLine(line: String) {
+        try {
+            ProtocolParser.parse(line).forEach(onEvent)
+        } catch (e: Exception) {
+            log.warn("Failed to handle a ${line.length}-char claude line", e)
         }
     }
 
@@ -116,14 +121,8 @@ class ClaudeProcess(
             log.warn("Dropping a ${line.length}-char line to dead claude stdin")
             return false
         }
-        return runCatching {
-            synchronized(writeLock) {
-                stream.write(line.toByteArray(StandardCharsets.UTF_8))
-                stream.write('\n'.code)
-                stream.flush()
-            }
-        }.onFailure { log.warn("Could not write to claude stdin; the process is gone or its pipe is closed", it) }
-            .isSuccess
+        stdin.enqueue(stream, line)
+        return true
     }
 
     fun isRunning(): Boolean = handler?.let { !it.isProcessTerminated } ?: false
@@ -141,7 +140,7 @@ class ClaudeProcess(
     }
 
     private fun endProcess(dying: KillableProcessHandler) {
-        runCatching { synchronized(writeLock) { dying.processInput?.close() } }
         dying.destroyProcess()
+        runCatching { dying.processInput?.close() }
     }
 }
