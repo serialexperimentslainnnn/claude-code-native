@@ -11,4 +11,6 @@ internal interface ChatCard : Disposable {
     fun focusTarget(): JComponent?
 
     fun whenReady(block: () -> Unit)
+
+    fun reload()
 }

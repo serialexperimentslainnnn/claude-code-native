@@ -38,6 +38,11 @@ internal class PageDelivery(
         }
     }
 
+    fun redeliver() = edtNow {
+        if (isDisposed()) return@edtNow
+        route?.let(::deliver)
+    }
+
     fun isOwnPage(url: String?): Boolean = isOwnPageUrl(url, SchemePageServer.PAGE_URL, loopback?.url)
 
     fun pageLoadStarted() = edtNow { if (route != null) arm(READY_WATCHDOG_MS) }

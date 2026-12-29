@@ -1,5 +1,6 @@
 package dev.lain.claudejb.frontend.window
 
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbAware
@@ -24,6 +25,7 @@ class ClaudeToolWindowFactory : ToolWindowFactory, DumbAware {
         content.setDisposer(tabs)
         toolWindow.contentManager.addContent(content)
         toolWindow.setTitleActions(listOf(HostOptionsAction(client)))
+        toolWindow.setAdditionalGearActions(DefaultActionGroup(ReloadChatAction(tabs)))
         client.connect(tabs, tabs)
     }
 }

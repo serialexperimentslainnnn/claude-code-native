@@ -28,6 +28,8 @@ class ChatWindowMirrorHeadlessTest : FakeClaudeTestBase() {
 
         override fun whenReady(block: () -> Unit) = block()
 
+        override fun reload() = Unit
+
         override fun dispose() = Unit
     }
 

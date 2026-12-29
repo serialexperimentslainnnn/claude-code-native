@@ -34,6 +34,12 @@ class ChatTabsPanelTest {
 
         fun pageReady() = waiting.toList().also { waiting.clear() }.forEach { it() }
 
+        var reloaded = 0
+
+        override fun reload() {
+            reloaded++
+        }
+
         override fun dispose() {
             disposed = true
         }
@@ -154,6 +160,23 @@ class ChatTabsPanelTest {
 
         assertEquals(1, resyncs)
         assertEquals("a", tabs.selected?.value)
+    }
+
+    @Test
+    fun `reloading reaches only the chat on screen`() {
+        listed("a", "b", selected = "b")
+
+        tabs.reloadSelected()
+
+        assertEquals(0, built.getValue("a").reloaded)
+        assertEquals(1, built.getValue("b").reloaded)
+    }
+
+    @Test
+    fun `reloading with no chat on screen does nothing`() {
+        tabs.reloadSelected()
+
+        assertTrue(built.isEmpty())
     }
 
     @Test

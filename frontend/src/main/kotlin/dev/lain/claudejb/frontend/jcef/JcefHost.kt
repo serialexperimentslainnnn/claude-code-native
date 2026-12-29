@@ -143,6 +143,17 @@ class JcefHost(
         }
     }
 
+    fun reload() {
+        val b = browser ?: return
+        edtNow {
+            if (disposed) return@edtNow
+            ready = false
+            isWebReady = false
+            b.zoomLevel = 0.0
+            delivery?.redeliver()
+        }
+    }
+
     fun requestFocus() {
         edtNow {
             val target = inputComponent() ?: return@edtNow

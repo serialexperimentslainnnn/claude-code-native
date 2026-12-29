@@ -41,6 +41,8 @@ internal class ChatView(
 
     override fun whenReady(block: () -> Unit) = host.whenWebReady(block = block)
 
+    override fun reload() = host.reload()
+
     override fun dispose() = Unit
 
     private fun onPageMessage(json: String) {

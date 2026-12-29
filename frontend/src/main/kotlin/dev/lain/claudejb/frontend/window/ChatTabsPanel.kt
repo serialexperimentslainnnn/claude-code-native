@@ -56,6 +56,10 @@ internal class ChatTabsPanel(
         }
     }
 
+    fun reloadSelected() {
+        selected?.let { open[it] }?.reload()
+    }
+
     fun focusIfSelected(id: ChatId) {
         if (selected == id) open[id]?.focus()
     }
