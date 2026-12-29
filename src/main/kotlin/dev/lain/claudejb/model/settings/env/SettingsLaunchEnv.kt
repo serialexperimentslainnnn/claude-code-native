@@ -1,6 +1,7 @@
 package dev.lain.claudejb.model.settings.env
 
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.guard.sensitivePolicy
 
@@ -32,7 +33,13 @@ private fun ClaudeSettings.auditedScriptEnv(): Map<String, String> {
 }
 
 private fun ClaudeSettings.providerEnv(): Map<String, String> =
-    Provider.launchEnv(provider, getProviderApiKey(provider))
+    Provider.launchEnv(provider, getProviderApiKey(provider)) + lumoBackendEnv()
+
+private fun ClaudeSettings.lumoBackendEnv(): Map<String, String> {
+    if (!provider.usesLumo) return emptyMap()
+    val backend = LumoPrefs.backend
+    return backend.launchEnv(getLumoBackendKey(backend))
+}
 
 private fun ClaudeSettings.checkpointEnv(): Map<String, String> =
     if (state.enableFileCheckpointing) mapOf("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING" to "true") else emptyMap()

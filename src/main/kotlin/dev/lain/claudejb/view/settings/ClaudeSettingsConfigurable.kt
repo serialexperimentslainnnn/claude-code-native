@@ -10,6 +10,7 @@ import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.view.settings.sections.SettingsAdvancedSection
 import dev.lain.claudejb.view.settings.sections.SettingsExecutableSection
 import dev.lain.claudejb.view.settings.sections.SettingsIdeMcpSection
+import dev.lain.claudejb.view.settings.sections.SettingsLumoSection
 import dev.lain.claudejb.view.settings.sections.SettingsMcpSection
 import dev.lain.claudejb.view.settings.sections.SettingsModelSection
 import dev.lain.claudejb.view.settings.sections.SettingsProviderSection
@@ -26,6 +27,7 @@ class ClaudeSettingsConfigurable(private val project: Project) : Configurable {
 
     private val modelSection = SettingsModelSection { session }
     private val providerSection = SettingsProviderSection(settings)
+    private val lumoSection = SettingsLumoSection(settings)
     private val executableSection = SettingsExecutableSection()
     private val toolsSection = SettingsToolsSection(settings)
     private val ideMcpSection = SettingsIdeMcpSection()
@@ -36,6 +38,7 @@ class ClaudeSettingsConfigurable(private val project: Project) : Configurable {
     private val sections: List<SettingsSection> = listOf(
         modelSection,
         providerSection,
+        lumoSection,
         executableSection,
         toolsSection,
         ideMcpSection,
