@@ -24,6 +24,7 @@ class NoticeAndTaskModelsRoundTripTest {
         RoundTrip.check(PluginInstallInfo.serializer(), PluginInstallInfo("ok", "n", "e"), PluginInstallInfo())
         RoundTrip.check(MirrorErrorInfo.serializer(), MirrorErrorInfo("e", MirrorErrorKey("p", "s", "sub")), MirrorErrorInfo())
         RoundTrip.check(MirrorErrorKey.serializer(), MirrorErrorKey("p", "s", "sub"), MirrorErrorKey())
+        RoundTrip.check(SessionWritesLostInfo.serializer(), SessionWritesLostInfo("ENOSPC", listOf("transcript")), SessionWritesLostInfo())
         RoundTrip.check(WorkerShuttingDownInfo.serializer(), WorkerShuttingDownInfo("bye"), WorkerShuttingDownInfo())
     }
 

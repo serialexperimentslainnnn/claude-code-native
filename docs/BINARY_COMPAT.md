@@ -11,7 +11,7 @@ This document records both, and what to do when either moves.
 
 | | Value | Where it is declared |
 |---|---|---|
-| Protocol baseline | `claude` **2.1.226** / SDK **0.3.231** | `scripts/drift-baseline.properties` |
+| Protocol baseline | `claude` **2.1.358** / SDK **0.3.358** | `scripts/drift-baseline.properties` |
 | IDE range | **262.8665.258 → 263.\*** (2026.2 → the 2026.3 branch) | `build.gradle.kts` → `platformBuild`, `ideaVersion` |
 | Compiled against | IDEA `262.8665.258` — the floor itself | `build.gradle.kts` → `intellijIdea(platformBuild) { useInstaller = false }` |
 | Verified against | the floor and the recommended range **plus** the newest IDEA **and PyCharm** EAP/RC | `pluginVerification.ides` |
@@ -58,7 +58,8 @@ and `ProtocolSurface` covered the surface both the SDK types and a live probe ex
 
 | Plugin version | `claude` binary | SDK ref | Notes |
 |---|---|---|---|
-| 5.5.0 | 2.1.226 | 0.3.231 | Current. Surface unchanged; the release's protocol work was reading the subagent sidecars the binary already writes. |
+| 6.5.0 | 2.1.358 | 0.3.358 | Current. Added `session_writes_lost`; triaged the host-sent `get_task_output`, `mcp_read_resource`, `set_has_subscribers`. `get_plan`, `get_workspace_diff`, `generate_session_title` and `side_question` left the SDK types but not its runtime, so they stay. |
+| 5.5.0 | 2.1.226 | 0.3.231 | Surface unchanged; the release's protocol work was reading the subagent sidecars the binary already writes. |
 | 5.0.0 | 2.1.222 | 0.3.222 | `checkDrift` green across the move of the SDK to `devDependencies`; surface unchanged. |
 | 4.3.3 | 2.1.220 | 0.3.220 | Surface unchanged. |
 | 4.2.0 | 2.1.204 | 0.3.204 | Five new kinds reconciled, `background_tasks_changed` and `control_request_progress` among them. |

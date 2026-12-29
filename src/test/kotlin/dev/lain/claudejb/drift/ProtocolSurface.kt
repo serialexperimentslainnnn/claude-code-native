@@ -60,7 +60,7 @@ data class ProtocolSurface(
             "api_retry", "commands_changed", "memory_recall", "files_persisted",
             "plugin_install", "hook_started", "hook_progress", "hook_response", "mirror_error",
             "model_refusal_fallback", "informational", "model_refusal_no_fallback", "worker_shutting_down",
-            "background_tasks_changed", "control_request_progress",
+            "background_tasks_changed", "control_request_progress", "session_writes_lost",
             "elicitation_complete",
             "can_use_tool", "hook_callback", "request_user_dialog", "elicitation",
             "success", "error", "error_during_execution",
@@ -73,6 +73,7 @@ data class ProtocolSurface(
             "list_models", "get_plan", "get_workspace_diff",
             "generate_session_title", "side_question",
             "get_hooks_listing", "list_permission_rules", "reload_output_styles", "update_settings",
+            "get_task_output", "mcp_read_resource", "set_has_subscribers",
         )
     }
 }

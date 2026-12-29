@@ -38,6 +38,8 @@ class NoticeNarrator(
                 systemNotice("Warning: failed to persist part of the session transcript.")
             }
 
+            is ClaudeEvent.SessionWritesLost -> onSessionWritesLost(event)
+
             is ClaudeEvent.WorkerShuttingDown -> log.info("worker_shutting_down: ${event.info.reason}")
 
             is ClaudeEvent.Other -> onOther(event)
@@ -51,6 +53,20 @@ class NoticeNarrator(
         } else {
             log.debug { "protocol: ignored ${event.type}/${event.subtype}" }
         }
+    }
+
+    private fun onSessionWritesLost(event: ClaudeEvent.SessionWritesLost) {
+        val i = event.info
+        log.warn("session_writes_lost: ${i.errorCode} ${i.lost}")
+        val cause = when (i.errorCode) {
+            "ENOSPC" -> "the disk is full"
+            "EDQUOT" -> "the disk quota is used up"
+            else -> "writing to disk failed"
+        }
+        if ("transcript" in i.lost) {
+            systemNotice("Warning: $cause, so part of the session transcript was not saved. A resumed chat may miss messages.")
+        }
+        if ("global_config" in i.lost) systemNotice("Warning: $cause, so changes to ~/.claude.json were not saved.")
     }
 
     private fun onNotification(event: ClaudeEvent.Notification) {

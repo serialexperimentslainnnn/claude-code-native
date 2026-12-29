@@ -23,6 +23,7 @@ import dev.lain.claudejb.model.protocol.models.PromptSuggestionInfo
 import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.protocol.models.ResultMessage
 import dev.lain.claudejb.model.protocol.models.SessionStateInfo
+import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.SystemInit
 import dev.lain.claudejb.model.protocol.models.TaskNotificationInfo
 import dev.lain.claudejb.model.protocol.models.TaskProgressInfo
@@ -168,6 +169,8 @@ sealed interface ClaudeEvent {
     data class PluginInstall(val info: PluginInstallInfo) : Notice
 
     data class MirrorError(val info: MirrorErrorInfo) : Notice
+
+    data class SessionWritesLost(val info: SessionWritesLostInfo) : Notice
 
     data class ModelRefusalFallback(val info: ModelRefusalFallbackInfo) : Notice
 

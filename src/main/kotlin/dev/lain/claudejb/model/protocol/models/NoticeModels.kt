@@ -75,6 +75,12 @@ data class MirrorErrorKey(
 )
 
 @Serializable
+data class SessionWritesLostInfo(
+    @SerialName("error_code") val errorCode: String = "",
+    val lost: List<String> = emptyList(),
+)
+
+@Serializable
 data class ModelRefusalFallbackInfo(
     val trigger: String = "refusal",
     val direction: String = "retry",

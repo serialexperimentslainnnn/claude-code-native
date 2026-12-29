@@ -23,6 +23,7 @@ import dev.lain.claudejb.model.protocol.models.PluginInstallInfo
 import dev.lain.claudejb.model.protocol.models.PromptSuggestionInfo
 import dev.lain.claudejb.model.protocol.models.ResultMessage
 import dev.lain.claudejb.model.protocol.models.SessionStateInfo
+import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.SystemInit
 import dev.lain.claudejb.model.protocol.models.TaskNotificationInfo
 import dev.lain.claudejb.model.protocol.models.TaskProgressInfo
@@ -91,6 +92,7 @@ object ProtocolParser {
         typed("hook_progress", HookProgressInfo.serializer(), ClaudeEvent::HookProgress)
         typed("hook_response", HookResponseInfo.serializer(), ClaudeEvent::HookResponse)
         typed("mirror_error", MirrorErrorInfo.serializer(), ClaudeEvent::MirrorError)
+        typed("session_writes_lost", SessionWritesLostInfo.serializer(), ClaudeEvent::SessionWritesLost)
         typed("model_refusal_fallback", ModelRefusalFallbackInfo.serializer(), ClaudeEvent::ModelRefusalFallback)
         typed("informational", InformationalInfo.serializer(), ClaudeEvent::Informational)
         typed("model_refusal_no_fallback", ModelRefusalNoFallbackInfo.serializer(), ClaudeEvent::ModelRefusalNoFallback)
