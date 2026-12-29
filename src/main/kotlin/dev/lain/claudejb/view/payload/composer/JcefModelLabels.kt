@@ -7,7 +7,7 @@ import dev.lain.claudejb.model.session.history.LegacyModels
 object JcefModelLabels {
 
     fun modelDisplayLabel(m: ModelInfo): String {
-        val descHead = m.description.substringBefore(" · ").trim()
+        val descHead = m.description.substringBefore(" · ", missingDelimiterValue = "").trim()
         return when {
             descHead.isNotBlank() -> descHead
             m.displayName.isNotBlank() -> m.displayName
