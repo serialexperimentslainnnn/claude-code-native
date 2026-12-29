@@ -11,9 +11,6 @@
   let followBtnRef: HTMLElement | null = null;
   let guardOn = true;
   let guardBtnRef: HTMLElement | null = null;
-  let rcOn = false;
-  let rcError: string | null = null;
-  let rcBtnRef: HTMLElement | null = null;
   let godOn = false;
   let flameBtnRef: HTMLElement | null = null;
   let godSwitchRef: HTMLElement | null = null;
@@ -66,14 +63,6 @@
       '<path d="M8 1.8 13 3.6v4.1c0 3-2.1 5.6-5 6.5-2.9-.9-5-3.5-5-6.5V3.6z"/></svg>'
     );
   }
-  function phoneGlyph(): string {
-    return (
-      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" ' +
-      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<rect x="4.6" y="1.5" width="6.8" height="13" rx="1.6"/><path d="M7 12.4h2"/></svg>'
-    );
-  }
-
   function applyGuard(): void {
     if (!guardBtnRef) return;
     guardBtnRef.classList.toggle('active', guardOn);
@@ -88,25 +77,6 @@
     if (next === guardOn) return;
     guardOn = next;
     applyGuard();
-  };
-
-  function applyRemoteControl(): void {
-    if (!rcBtnRef) return;
-    rcBtnRef.classList.toggle('active', rcOn);
-    pressed(rcBtnRef, rcOn);
-    rcBtnRef.classList.toggle('failed', !rcOn && !!rcError);
-    if (!rcOn && rcError) rcBtnRef.title = rcError;
-    else if (rcOn) rcBtnRef.title = 'Remote Control is on — click to disconnect this chat from claude.ai';
-    else rcBtnRef.title = 'Remote Control is off — click to drive this chat from claude.ai';
-  }
-
-  CX.setRemoteControlOn = function (on: boolean | undefined, error: unknown): void {
-    const next = on === true;
-    const nextError = typeof error === 'string' && error ? error : null;
-    if (next === rcOn && nextError === rcError) return;
-    rcOn = next;
-    rcError = nextError;
-    applyRemoteControl();
   };
 
   function watchVibe(btn: HTMLElement): void {
@@ -176,20 +146,7 @@
     guardBtn.innerHTML = guardGlyph();
     guardBtnRef = guardBtn;
 
-    const rcBtn = h('button', {
-      class: 'bar-icon',
-      attrs: { type: 'button', 'aria-label': 'Remote Control' },
-      on: {
-        click: function (e: Event) {
-          e.preventDefault();
-          e.stopPropagation();
-          send({ type: 'settingsToggle', key: 'remoteControl', on: !rcOn });
-        },
-      },
-    });
-    rcBtn.innerHTML = phoneGlyph();
-    rcBtnRef = rcBtn;
-    applyRemoteControl();
+    const rcBtn = CX.buildRemoteControlButton();
 
     const flameBtn = h('button', {
       class: 'bar-icon flame',

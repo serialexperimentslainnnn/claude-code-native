@@ -19,6 +19,10 @@ object LoginOutputParser {
 
     fun extractAuthUrl(text: String): String? = AUTH_URL.find(stripAnsi(text))?.value
 
+    private val ANY_URL = Regex("https://[^\\s\"'<>]+")
+
+    fun extractAnyUrl(text: String): String? = ANY_URL.find(stripAnsi(text))?.value?.trimEnd('.', ',', ')', ']')
+
     fun isCodePrompt(text: String): Boolean {
         val t = normalize(text)
         return CODE_PROMPT_HINTS.any { it in t }

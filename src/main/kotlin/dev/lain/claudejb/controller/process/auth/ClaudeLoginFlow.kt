@@ -11,6 +11,7 @@ class ClaudeLoginFlow(
     private val env: Map<String, String>,
     private val args: List<String> = listOf("auth", "login"),
     private val spawn: (List<String>, Map<String, String>, String?) -> Process = ::spawnPty,
+    private val findUrl: (String) -> String? = LoginOutputParser::extractAuthUrl,
 ) {
 
     companion object {
@@ -90,7 +91,7 @@ class ClaudeLoginFlow(
 
     private fun scan(text: String, listener: Listener) {
         if (!urlSeen) {
-            LoginOutputParser.extractAuthUrl(text)?.let { url ->
+            findUrl(text)?.let { url ->
                 urlSeen = true
                 tell("onAuthUrl") { listener.onAuthUrl(url) }
             }
