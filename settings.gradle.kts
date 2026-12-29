@@ -15,9 +15,9 @@ plugins {
     id("org.jetbrains.kotlin.jvm") version "2.4.0" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0" apply false
     id("rpc") version "2.4.0-RC-0.1" apply false
-    id("org.jetbrains.kotlinx.kover") version "0.9.9" apply false
+    id("org.jetbrains.kotlinx.kover") version "0.9.11" apply false
     id("dev.detekt") version "2.0.0-alpha.6" apply false
-    id("com.diffplug.spotless") version "8.10.2" apply false
+    id("com.diffplug.spotless") version "8.10.4" apply false
 }
 
 dependencyResolutionManagement {
