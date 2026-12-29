@@ -41,6 +41,7 @@ interface ComposerState {
   resuming?: boolean;
   binaryMissing?: boolean;
   needsLogin?: boolean;
+  agent?: 'claude' | 'lumo';
   turnActive?: boolean;
   interrupting?: boolean;
   guardOn?: boolean;
@@ -356,6 +357,8 @@ interface ComposerNs {
   setCommands(list: PaletteCommand[]): void;
   renderBoot(s: ComposerState): void;
   setInstallMethods(methods: InstallMethod[]): void;
+  renderLumo(s: ComposerState): void;
+  setLumoInstallMethods(methods: InstallMethod[]): void;
   authWanted(s: ComposerState): boolean;
   renderAuth(s: ComposerState): void;
   buildActionRows(): HTMLElement | null;
@@ -366,6 +369,8 @@ interface ComposerNs {
   autosize(input: HTMLTextAreaElement | HTMLInputElement | null): void;
   setGuardOn(on: boolean | undefined): void;
   setRemoteControlOn(on: boolean | undefined, error: unknown): void;
+  setRemoteControlOffered(offered: boolean): void;
+  buildRemoteControlButton(): HTMLElement;
   setGodMode(on: boolean | undefined): void;
   flameGlyph(lit: boolean): string;
   buildToggles(barRight: HTMLElement): {

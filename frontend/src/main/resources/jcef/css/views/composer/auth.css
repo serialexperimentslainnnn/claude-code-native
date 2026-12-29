@@ -1,3 +1,4 @@
+#lumo-auth-card,
 #auth-card {
   grid-area: 1 / 1;
   z-index: 1;
@@ -25,7 +26,8 @@
   font-weight: 600;
 }
 .auth-step,
-#auth-key-fields {
+#auth-key-fields,
+#lumo-key-fields {
   display: flex;
   flex-direction: column;
   gap: 8px;

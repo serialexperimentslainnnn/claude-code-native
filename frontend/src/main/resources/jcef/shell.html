@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="referrer" content="no-referrer" />
     <!-- The host injects the real, hash-pinned Content-Security-Policy here (and as an HTTP response header).
        Scripts are allowed only by exact sha256 hash — no 'unsafe-inline', so injected markup can never execute. -->
@@ -77,7 +77,8 @@
             <div class="boot-inner">
               <div class="boot-mark" aria-hidden="true">✶</div>
               <div class="boot-title">
-                Loading Claude Code<span class="boot-dots" aria-hidden="true"></span>
+                <span id="boot-name">Loading Claude Code</span
+                ><span class="boot-dots" aria-hidden="true"></span>
               </div>
               <div class="boot-sub" id="boot-sub">Starting the agent</div>
 
@@ -110,6 +111,31 @@
                   </div>
                 </div>
                 <div id="boot-path-err" class="boot-path-err" role="alert"></div>
+              </div>
+              <div id="lumo-missing" hidden>
+                <div class="boot-missing-title">Lumo Code was not found on this machine</div>
+                <div class="boot-missing-sub">
+                  Install it with Proton's official installer — the command runs in the IDE terminal, or copy
+                  it and run it yourself — and this tab starts on its own once the binary appears.
+                </div>
+                <div id="lumo-installs"></div>
+                <button id="lumo-recheck" type="button" class="btn ghost">Check again</button>
+                <div class="boot-path-row">
+                  <label class="boot-path-label" for="lumo-path"
+                    >Already installed? Path to the lumo binary</label
+                  >
+                  <div class="boot-path-controls">
+                    <input
+                      id="lumo-path"
+                      type="text"
+                      spellcheck="false"
+                      placeholder="~/.local/bin/lumo"
+                      autocomplete="off"
+                    />
+                    <button id="lumo-path-use" type="button" class="btn">Use this binary</button>
+                  </div>
+                </div>
+                <div id="lumo-path-err" class="boot-path-err" role="alert"></div>
               </div>
             </div>
           </div>
@@ -213,6 +239,70 @@
               <div class="auth-step" data-step="error" hidden>
                 <div id="auth-error" class="auth-error" role="alert"></div>
                 <button id="auth-retry" type="button" class="btn">Try again</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="lumo-auth-card" role="status" aria-live="polite" hidden>
+            <div class="auth-inner">
+              <div class="boot-mark" aria-hidden="true">✶</div>
+              <div class="auth-title">Sign in to Lumo Code</div>
+              <div class="lumo-step auth-step" data-step="idle">
+                <button id="lumo-auth-proton" type="button" class="btn primary auth-primary">
+                  Sign in with Proton
+                </button>
+                <div class="auth-hint">
+                  Runs <code>lumo auth login</code> and opens your browser. This card finishes on its own once
+                  Proton confirms the sign-in.
+                </div>
+                <div class="auth-divider" aria-hidden="true">or</div>
+                <button
+                  id="lumo-key-toggle"
+                  type="button"
+                  class="auth-quiet"
+                  aria-expanded="false"
+                  aria-controls="lumo-key-fields"
+                >
+                  Use a Lumo API key instead
+                </button>
+                <div id="lumo-key-fields" hidden>
+                  <label class="auth-label" for="lumo-key">Lumo API key</label>
+                  <div class="auth-row">
+                    <input id="lumo-key" type="password" spellcheck="false" autocomplete="off" />
+                    <button id="lumo-key-use" type="button" class="btn">Use API key</button>
+                  </div>
+                  <div class="auth-hint">Stored in the IDE's password safe — never in a project file.</div>
+                </div>
+                <button id="lumo-auth-dismiss" type="button" class="auth-quiet">Skip for now</button>
+              </div>
+              <div class="lumo-step auth-step" data-step="waiting" hidden>
+                <div class="auth-sub-wait">
+                  Finish signing in with Proton in your browser<span
+                    class="boot-dots"
+                    aria-hidden="true"
+                  ></span>
+                </div>
+                <div class="auth-hint">This card completes on its own. If the browser didn't open:</div>
+                <div class="auth-row auth-url-actions">
+                  <button id="lumo-url-open" type="button" class="btn primary" disabled>
+                    Open your browser
+                  </button>
+                  <button id="lumo-url-copy" type="button" class="btn ghost" disabled>
+                    Copy link to your browser
+                  </button>
+                </div>
+                <label class="auth-label" for="lumo-code" id="lumo-code-label"
+                  >Shown a code instead? Paste it here (optional)</label
+                >
+                <div class="auth-row">
+                  <input id="lumo-code" type="password" spellcheck="false" autocomplete="off" />
+                  <button id="lumo-code-use" type="button" class="btn">Submit</button>
+                </div>
+                <button id="lumo-auth-cancel" type="button" class="auth-quiet">Cancel</button>
+              </div>
+              <div class="lumo-step auth-step" data-step="error" hidden>
+                <div id="lumo-auth-error" class="auth-error" role="alert"></div>
+                <button id="lumo-auth-retry" type="button" class="btn">Try again</button>
               </div>
             </div>
           </div>

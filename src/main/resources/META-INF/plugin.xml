@@ -58,6 +58,9 @@
             <li>Permission mode chip (default / acceptEdits / plan / bypassPermissions)</li>
             <li>Effort chip (low / medium / high / xhigh / max) and adaptive extended thinking</li>
             <li>Anthropic or DeepSeek as the provider, each with its own key in the IDE password safe</li>
+            <li>Lumo Code as a provider: the <code>lumo</code> agent over the Agent Client Protocol, with its
+                own install and Proton sign-in screens, its models and modes read from the agent, and every
+                tool it asks to run judged by the guard</li>
             <li>Advanced launch options: max turns, USD budget cap, fallback model, extra directories</li>
         </ul>
 

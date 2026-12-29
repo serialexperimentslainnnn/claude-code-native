@@ -4,6 +4,7 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import dev.lain.claudejb.controller.process.AgentBinary
 import dev.lain.claudejb.controller.process.BinaryInstall
 import dev.lain.claudejb.controller.process.ClaudeBinaryLocator
 import dev.lain.claudejb.controller.process.TerminalLauncher
@@ -40,11 +41,17 @@ internal class OnboardingController(
     fun onStateChanged() {
         if (installLaunched && !session.lifecycle.binaryMissing) {
             installLaunched = false
-            notifyInfo("Claude Code installed", "The claude binary was found — starting the session.")
+            val agent = ClaudeSettings.getInstance(project).provider.agentName
+            notifyInfo("$agent installed", "The $agent binary was found — starting the session.")
         }
     }
 
-    fun dispose() = bootWatcher.stop()
+    private val lumo = LumoOnboarding(project, session, exec)
+
+    fun dispose() {
+        bootWatcher.stop()
+        lumo.cancel()
+    }
 
     fun handle(m: Msg.Onboarding) {
         when (m) {
@@ -52,7 +59,7 @@ internal class OnboardingController(
 
             is Msg.SetBinaryPath -> validateAndUseBinaryPath(m.path)
 
-            Msg.RecheckBinary -> recheckBinary(announceFailure = true)
+            Msg.RecheckBinary -> recheckBinary()
 
             Msg.LoginSubscription -> {
                 pushAuthState("waiting")
@@ -66,19 +73,27 @@ internal class OnboardingController(
 
             is Msg.UseApiKey -> useApiKey(m.key)
 
-            is Msg.SubmitLoginCode -> {
+            is Msg.SubmitLoginCode -> if (onLumo()) {
+                lumo.submitCode(m.code)
+            } else {
                 pushAuthState("verifying")
                 session.login.submitCode(m.code)
             }
 
             Msg.CancelLogin -> {
                 session.login.cancelLogin()
+                lumo.cancel()
                 pushAuthState("idle")
             }
 
             Msg.DismissAuth -> session.lifecycle.dismissLoginCard()
 
-            Msg.Logout -> logout()
+            Msg.Logout -> if (onLumo()) lumo.signOut { notifyInfo("Signed out of Lumo Code", LUMO_SIGNED_OUT) } else logout()
+
+            is Msg.InstallLumo, is Msg.SetLumoPath, Msg.LoginLumo, is Msg.UseLumoKey -> {
+                if (m is Msg.InstallLumo) installLaunched = true
+                lumo.handle(m)
+            }
         }
     }
 
@@ -112,11 +127,10 @@ internal class OnboardingController(
         }
     }
 
-    private fun recheckBinary(announceFailure: Boolean) {
+    private fun recheckBinary() {
         ApplicationManager.getApplication().executeOnPooledThread {
             session.lifecycle.refreshBootState()
-            val found = ClaudeBinaryLocator.locate(ClaudeSettings.getInstance(project).claudePath) != null
-            if (found || !announceFailure) return@executeOnPooledThread
+            if (AgentBinary.locate(ClaudeSettings.getInstance(project)) != null) return@executeOnPooledThread
             ApplicationManager.getApplication().invokeLater {
                 pushBootError("Still not found. If the install just finished, give it a moment — this card checks again on its own.")
             }
@@ -124,8 +138,11 @@ internal class OnboardingController(
     }
 
     private fun pushBootError(message: String) {
-        exec("window.cc.bootPathError && window.cc.bootPathError(" + JcefBridge.jsString(message) + ")")
+        val call = if (onLumo()) "window.cc.lumoBootError && window.cc.lumoBootError(" else "window.cc.bootPathError && window.cc.bootPathError("
+        exec(call + JcefBridge.jsString(message) + ")")
     }
+
+    private fun onLumo(): Boolean = ClaudeSettings.getInstance(project).provider.usesLumo
 
     private fun pushAuthState(step: String, url: String? = null, message: String? = null) {
         val payload = buildJsonObject {
@@ -193,6 +210,7 @@ internal class OnboardingController(
 
     private companion object {
         const val BOOT_WATCH_MS = 3_000
+        const val LUMO_SIGNED_OUT = "The Proton session and the stored Lumo key were removed."
     }
 }
 

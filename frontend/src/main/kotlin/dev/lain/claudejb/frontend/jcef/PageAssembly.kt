@@ -15,6 +15,8 @@ internal object PageAssembly {
 
     val appNames = listOf(
         "core/core.js",
+        "core/brand.js",
+        "core/zoom.js",
         "core/menus.js",
         "controllers/boot/report.js",
         "core/markdown.js",
@@ -54,11 +56,13 @@ internal object PageAssembly {
         "controllers/composer/palette.js",
         "views/composer/onboarding/boot.js",
         "views/composer/onboarding/auth.js",
+        "views/composer/onboarding/lumo.js",
         "views/composer/actions.js",
         "models/composer/settings/data.js",
         "views/composer/settings/rows.js",
         "controllers/composer/settings.js",
         "views/composer/flame.js",
+        "views/composer/remote-control.js",
         "views/composer/toggles.js",
         "controllers/composer/send.js",
         "controllers/composer/composer.js",

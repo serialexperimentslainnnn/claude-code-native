@@ -125,6 +125,7 @@ class ClaudeSettings(internal val project: Project? = null) {
 
     val claudePath: String get() = state.claudePath.ifBlank { System.getProperty(FAKE_CLAUDE_PROP).orEmpty() }
     val nodePath: String get() = state.nodePath
+    val lumoPath: String get() = LumoPrefs.path
     val sourceScript: String get() = state.sourceScript
 
     val provider: Provider get() = Provider.fromId(state.provider)
@@ -132,6 +133,10 @@ class ClaudeSettings(internal val project: Project? = null) {
     fun getProviderApiKey(provider: Provider): String = ProviderApiKeys.get(provider)
 
     fun setProviderApiKey(provider: Provider, key: String) = ProviderApiKeys.set(provider, key)
+
+    fun getLumoBackendKey(backend: LumoBackend): String = ProviderApiKeys.get(backend)
+
+    fun setLumoBackendKey(backend: LumoBackend, key: String) = ProviderApiKeys.set(backend, key)
 
     val anthropicApiKey: String get() = getProviderApiKey(Provider.ANTHROPIC)
 

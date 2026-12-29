@@ -40,6 +40,7 @@ internal object SettingsMenuRows {
         val mode: String,
         val approvals: Map<SecurityRule, Set<String>> = emptyMap(),
         val remoteControl: Boolean = false,
+        val remoteControlOffered: Boolean = true,
     )
 
     fun json(scope: String, state: ClaudeSettings.State, session: ClaudeSession): JsonArray =
@@ -49,7 +50,7 @@ internal object SettingsMenuRows {
         modelRows(selected)
         effortRows(selected)
         modeRows(selected)
-        remoteControlRows(selected)
+        if (selected.remoteControlOffered) remoteControlRows(selected)
         chatRows(state)
         securityRows(scope, state)
         sessionApprovalRows(selected.approvals)
@@ -167,6 +168,7 @@ internal object SettingsMenuRows {
         mode = session.launch.permissionMode,
         approvals = session.guard.approvals.all(),
         remoteControl = session.remote.enabled,
+        remoteControlOffered = !ClaudeSettings.getInstance(session.project).provider.usesLumo,
     )
 
     private const val TYPE_CHECK = "check"

@@ -68,6 +68,7 @@ sealed interface Msg {
         val content: JsonObject?,
         val scope: String = "",
     ) : RequestCard
+
     data class AlwaysAllow(val tool: String, val id: String, val scope: String = "") : RequestCard
 
     data class ViewDiff(val id: String, val scope: String = "") : Diffs
@@ -124,4 +125,8 @@ sealed interface Msg {
     object CancelLogin : Onboarding
     object DismissAuth : Onboarding
     object Logout : Onboarding
+    data class InstallLumo(val method: String) : Onboarding
+    data class SetLumoPath(val path: String) : Onboarding
+    object LoginLumo : Onboarding
+    data class UseLumoKey(val key: String) : Onboarding
 }

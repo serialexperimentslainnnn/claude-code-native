@@ -2,9 +2,15 @@ package dev.lain.claudejb.controller.session
 
 import dev.lain.claudejb.controller.mcp.AdmissionGrant
 import dev.lain.claudejb.controller.mcp.IdeMcpService
+import dev.lain.claudejb.controller.process.AgentProcess
 import dev.lain.claudejb.controller.process.ClaudeProcess
+import dev.lain.claudejb.controller.process.lumo.LumoAuth
+import dev.lain.claudejb.controller.process.lumo.LumoProcess
 import dev.lain.claudejb.model.protocol.ClaudeEvent
+import dev.lain.claudejb.model.protocol.acp.AcpBridge
 import dev.lain.claudejb.model.session.launch.IdeServer
+import dev.lain.claudejb.model.session.launch.LaunchOptions
+import dev.lain.claudejb.model.session.launch.LumoLauncher
 import dev.lain.claudejb.model.session.launch.SessionLauncher
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.model.settings.ClaudeSettings
@@ -22,7 +28,7 @@ class SessionProcess(
 
     private val log = thisLogger()
 
-    private val slot = GenerationSlot<ClaudeProcess>()
+    private val slot = GenerationSlot<AgentProcess>()
 
     val generation: Int get() = slot.generation
 
@@ -44,22 +50,28 @@ class SessionProcess(
         if (launchGen != generation) return false
         val opts = s.launch.copy(sessionId = s.sessionId, ideSockets = sockets)
         val grant = AtomicReference<AdmissionGrant?>()
-        val proc = ClaudeProcess(
-            binary = binary,
-            workDir = workDir,
-            args = SessionLauncher.buildArgs(opts, resume, SessionLauncher.mcpConfigJson(opts)),
-            nodeOverride = ClaudeSettings.getInstance(s.project).nodePath,
-            extraEnv = env,
-            onEvent = onEvent,
-            onTerminated = { code ->
-                grant.getAndSet(null)?.withdraw()
-                onTerminated(launchGen, code)
-            },
-        )
+        val ended: (Int) -> Unit = { code ->
+            grant.getAndSet(null)?.withdraw()
+            onTerminated(launchGen, code)
+        }
+        val settings = ClaudeSettings.getInstance(s.project)
+        val proc = if (settings.provider.usesLumo) {
+            lumo(binary, workDir, env, opts, resume, ended)
+        } else {
+            ClaudeProcess(
+                binary = binary,
+                workDir = workDir,
+                args = SessionLauncher.buildArgs(opts, resume, SessionLauncher.mcpConfigJson(opts)),
+                nodeOverride = settings.nodePath,
+                extraEnv = env,
+                onEvent = onEvent,
+                onTerminated = ended,
+            )
+        }
         val started = runCatching { proc.start() }
         if (started.isFailure) {
-            log.warn("Failed to start the claude process", started.exceptionOrNull())
-            s.notifier.error("Failed to start Claude Code: ${started.exceptionOrNull()?.message ?: "unknown error"}")
+            log.warn("Failed to start the agent process", started.exceptionOrNull())
+            s.notifier.error("Failed to start ${settings.provider.agentName}: ${started.exceptionOrNull()?.message ?: "unknown error"}")
             return false
         }
         if (!slot.publish(launchGen, proc) { resumedLaunch = resume }) {
@@ -69,6 +81,19 @@ class SessionProcess(
         grant.set(admit(sockets.size))
         if (!proc.isRunning()) grant.getAndSet(null)?.withdraw()
         return true
+    }
+
+    private fun lumo(
+        binary: File,
+        workDir: File,
+        env: Map<String, String>,
+        opts: LaunchOptions,
+        resume: Boolean,
+        ended: (Int) -> Unit,
+    ): AgentProcess {
+        val cwd = workDir.absolutePath
+        val bridge = AcpBridge(LumoLauncher.acp(opts, cwd, resume, LumoAuth.cachedEmail()))
+        return LumoProcess(binary, workDir, LumoLauncher.args(opts, cwd), bridge, env, onEvent, ended)
     }
 
     private fun ideSockets(): Map<IdeServer, String> {
@@ -98,8 +123,9 @@ class SessionProcess(
                 exitCode != 0 && staleResume -> restartFresh(exitCode)
 
                 exitCode != 0 -> {
-                    s.transcript.add(Speaker.ERROR, "Claude Code exited (code $exitCode).")
-                    s.notifier.error("Claude Code exited unexpectedly (code $exitCode).")
+                    val agent = ClaudeSettings.getInstance(s.project).provider.agentName
+                    s.transcript.add(Speaker.ERROR, "$agent exited (code $exitCode).")
+                    s.notifier.error("$agent exited unexpectedly (code $exitCode).")
                     fireAttention(AttentionReason.ERROR)
                     fireState()
                 }

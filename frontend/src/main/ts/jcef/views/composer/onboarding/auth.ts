@@ -53,7 +53,7 @@
   function renderAuth(s: ComposerState): void {
     const card = authCard();
     if (!card) return;
-    const visible = CX.authWanted(s);
+    const visible = CX.authWanted(s) && s.agent !== 'lumo';
     if (!visible && !card.hidden) {
       announcedAuth = false;
       setAuthStep('idle');

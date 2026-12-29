@@ -1,5 +1,7 @@
 package dev.lain.claudejb.view.payload.chat
 
+import dev.lain.claudejb.controller.process.BinaryInstall
+import dev.lain.claudejb.controller.process.lumo.LumoInstall
 import dev.lain.claudejb.controller.session.ClaudeSession
 import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.protocol.models.UsageReport
@@ -54,6 +56,7 @@ object JcefState {
             put("resuming", session.lifecycle.isStarting() && session.sessionId != null)
             put("binaryMissing", session.lifecycle.binaryMissing)
             put("needsLogin", session.lifecycle.needsLogin)
+            put("agent", if (settings.provider.usesLumo) "lumo" else "claude")
 
             put("reasoningTokens", session.turn.liveThinkingTokens)
 
@@ -126,20 +129,20 @@ object JcefState {
                 },
             )
             put("gitIntegration", session.gitIntegration)
-            put(
-                "installMethods",
-                buildJsonArray {
-                    dev.lain.claudejb.controller.process.BinaryInstall.methods().forEach { m ->
-                        addJsonObject {
-                            put("id", m.id)
-                            put("label", m.label)
-                            put("display", m.display)
-                            put("shell", m.shell)
-                        }
-                    }
-                },
-            )
+            put("installMethods", installJson(BinaryInstall.methods()))
+            put("lumoInstallMethods", installJson(LumoInstall.methods()))
         }
         return obj.toString()
+    }
+
+    private fun installJson(methods: List<BinaryInstall.Method>) = buildJsonArray {
+        methods.forEach { m ->
+            addJsonObject {
+                put("id", m.id)
+                put("label", m.label)
+                put("display", m.display)
+                put("shell", m.shell)
+            }
+        }
     }
 }

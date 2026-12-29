@@ -2,10 +2,11 @@ package dev.lain.claudejb.controller.session
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
-import dev.lain.claudejb.controller.process.ClaudeBinaryLocator
+import dev.lain.claudejb.controller.process.AgentBinary
 import dev.lain.claudejb.controller.process.credentials.CredentialsVault
 import dev.lain.claudejb.controller.session.auth.AuthGate
 import dev.lain.claudejb.controller.session.auth.Credential
+import dev.lain.claudejb.controller.session.auth.LumoGate
 import dev.lain.claudejb.model.protocol.ClaudeEvent
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.model.settings.ClaudeSettings
@@ -80,7 +81,7 @@ class SessionLifecycle(
             try {
                 val settings = ClaudeSettings.getInstance(project)
                 val binary = gates.admit(settings) ?: return@executeOnPooledThread
-                when (auth.heldCredential(settings)) {
+                when (if (settings.provider.usesLumo) LumoGate.credential(settings, binary) else auth.heldCredential(settings)) {
                     Credential.NONE -> edt { onLoginNeeded() }
                     Credential.UNKNOWN -> launchOnceProbed(launchGen, settings, binary, resume)
                     Credential.HELD -> launch(launchGen, settings, binary, resume)
@@ -106,7 +107,7 @@ class SessionLifecycle(
         try {
             auth.absorbExistingLoginOnce()
             val settings = ClaudeSettings.getInstance(project)
-            val binary = ClaudeBinaryLocator.locate(settings.claudePath)
+            val binary = AgentBinary.locate(settings)
             val missing = binary == null
             edt {
                 if (missing && isRunning()) stop()
@@ -116,13 +117,11 @@ class SessionLifecycle(
                 }
             }
             if (binary == null) return
-            if (settings.claudePath != binary.absolutePath) {
-                settings.update { it.claudePath = binary.absolutePath }
-            }
+            AgentBinary.remember(settings, binary)
             if (isRunning() || starting) return
             if (gates.backoff.exited()) announceGaveUp()
             if (!gates.mayAutoStart()) return
-            autoStart(credentialed = auth.hasCredential(settings))
+            autoStart(credentialed = credentialed(settings, binary))
         } finally {
             gates.tickDone()
         }
@@ -137,7 +136,7 @@ class SessionLifecycle(
     }
 
     private fun announceGaveUp() = edt {
-        s.transcript.add(Speaker.ERROR, GAVE_UP)
+        s.transcript.add(Speaker.ERROR, "${ClaudeSettings.getInstance(project).provider.agentName} $GAVE_UP")
         fireState()
     }
 
@@ -163,17 +162,22 @@ class SessionLifecycle(
         return withSecrets + CredentialsVault.envOverlay(withSecrets.keys)
     }
 
+    private fun credentialed(settings: ClaudeSettings, binary: File): Boolean =
+        if (settings.provider.usesLumo) LumoGate.credential(settings, binary) == Credential.HELD else auth.hasCredential(settings)
+
     private fun launchOnceProbed(launchGen: Int, settings: ClaudeSettings, binary: File, resume: Boolean) {
         if (auth.hasCredential(settings)) launch(launchGen, settings, binary, resume) else edt { onLoginNeeded() }
     }
 
     private fun launch(launchGen: Int, settings: ClaudeSettings, binary: File, resume: Boolean) {
-        if (!auth.renew(binary, settings)) {
+        val lumo = settings.provider.usesLumo
+        if (!lumo && !auth.renew(binary, settings)) {
             edt { onLoginNeeded() }
             return
         }
         val workDir = project.basePath?.let(::File) ?: File(System.getProperty("user.home"))
-        val env = effectiveLaunchEnv(cachedEnv ?: settings.resolveEnv().also { cachedEnv = it })
+        val base = cachedEnv ?: settings.resolveEnv().also { cachedEnv = it }
+        val env = if (lumo) base else effectiveLaunchEnv(base)
         if (!process.spawn(launchGen, binary, workDir, env, resume)) {
             if (launchGen == process.generation && gates.backoff.failed()) announceGaveUp()
             return
@@ -182,8 +186,8 @@ class SessionLifecycle(
         s.catalog.request()
         edt {
             ready = true
-            s.transcript.add(Speaker.SYSTEM, "Claude Code ready.")
-            auth.probe()
+            s.transcript.add(Speaker.SYSTEM, "${settings.provider.agentName} ready.")
+            if (lumo) needsLogin = false else auth.probe()
             fireState()
             s.poll.pollQuota()
             s.prompts.pump()
@@ -233,7 +237,7 @@ class SessionLifecycle(
     }
 
     private companion object {
-        const val GAVE_UP = "Claude Code kept exiting as it started, so it is no longer restarted on its own. " +
+        const val GAVE_UP = "kept exiting as it started, so it is no longer restarted on its own. " +
             "Send a message or restart the chat to try again."
     }
 }

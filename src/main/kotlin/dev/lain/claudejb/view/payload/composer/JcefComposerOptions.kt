@@ -3,6 +3,7 @@ package dev.lain.claudejb.view.payload.composer
 import dev.lain.claudejb.controller.session.ClaudeSession
 import dev.lain.claudejb.model.protocol.PermissionMode
 import dev.lain.claudejb.model.session.history.LegacyModels
+import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.LaunchDefaults
 import dev.lain.claudejb.model.settings.Provider
 import kotlinx.serialization.json.addJsonObject
@@ -43,7 +44,9 @@ internal object JcefComposerOptions {
                         put("selected", m.value == selectedModel)
                     }
                 }
-                LegacyModels.offeredAlongside(catalog.map { it.value }).forEach { entry ->
+                val legacy =
+                    if (session.onLumo()) emptyList() else LegacyModels.offeredAlongside(catalog.map { it.value })
+                legacy.forEach { entry ->
                     addJsonObject {
                         put("value", entry.value)
                         put("label", entry.label)
@@ -54,6 +57,8 @@ internal object JcefComposerOptions {
             },
         )
     }
+
+    private fun ClaudeSession.onLumo(): Boolean = ClaudeSettings.getInstance(project).provider.usesLumo
 
     fun modeJson(mode: String) = buildJsonObject {
         put("wire", mode)

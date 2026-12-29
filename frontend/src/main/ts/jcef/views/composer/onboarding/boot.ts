@@ -15,6 +15,8 @@
     const boot = document.getElementById('boot');
     if (!boot) return;
     const missing = !!s.binaryMissing;
+    const lumo = s.agent === 'lumo';
+    const agent = lumo ? 'Lumo Code' : 'Claude Code';
     const awaitingAuth = CX.authWanted(s);
     const booting = !s.running;
     const showBoot = missing || (booting && !awaitingAuth);
@@ -22,13 +24,15 @@
     boot.classList.toggle('missing', missing);
     if (showBoot && !missing && !announcedBoot) {
       announcedBoot = true;
-      CC.announce && CC.announce('Loading Claude Code');
+      CC.announce && CC.announce('Loading ' + agent);
     }
+    const name = document.getElementById('boot-name');
+    if (name) name.textContent = 'Loading ' + agent;
     if (!showBoot) announcedBoot = false;
     CC.coverTranscript && CC.coverTranscript('waiting', showBoot || awaitingAuth);
     const card = document.getElementById('boot-missing');
-    if (card) card.hidden = !missing;
-    if (missing && !announcedMissing) {
+    if (card) card.hidden = !missing || lumo;
+    if (missing && !lumo && !announcedMissing) {
       announcedMissing = true;
       CC.announce && CC.announce('Claude Code was not found. Install options are available.');
     }
@@ -39,7 +43,7 @@
     }
     if (!showBoot) return;
     if (missing) {
-      renderInstallMethods();
+      if (!lumo) renderInstallMethods();
       return;
     }
     const sub = document.getElementById('boot-sub');

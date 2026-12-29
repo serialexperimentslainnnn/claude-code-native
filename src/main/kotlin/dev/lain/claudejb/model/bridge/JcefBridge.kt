@@ -170,6 +170,10 @@ object JcefBridge {
         "cancelLogin" -> Msg.CancelLogin
         "dismissAuth" -> Msg.DismissAuth
         "logout" -> Msg.Logout
+        "lumoInstall" -> Msg.InstallLumo(f.text("method"))
+        "lumoSetPath" -> Msg.SetLumoPath(f.text("path"))
+        "lumoLogin" -> Msg.LoginLumo
+        "lumoUseKey" -> Msg.UseLumoKey(f.text("key"))
         else -> null
     }
 

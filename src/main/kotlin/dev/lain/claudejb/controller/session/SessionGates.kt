@@ -3,7 +3,7 @@ package dev.lain.claudejb.controller.session
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
-import dev.lain.claudejb.controller.process.ClaudeBinaryLocator
+import dev.lain.claudejb.controller.process.AgentBinary
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.env.RemoteMounts
@@ -58,15 +58,13 @@ class SessionGates(
     }
 
     private fun resolveBinary(settings: ClaudeSettings): File? {
-        val binary = ClaudeBinaryLocator.locate(settings.claudePath)
+        val binary = AgentBinary.locate(settings)
         onBinary(binary == null)
         if (binary == null) {
-            s.notifier.missingBinary()
+            s.notifier.missingBinary(lumo = settings.provider.usesLumo)
             return null
         }
-        if (settings.claudePath != binary.absolutePath) {
-            settings.update { it.claudePath = binary.absolutePath }
-        }
+        AgentBinary.remember(settings, binary)
         return binary
     }
 

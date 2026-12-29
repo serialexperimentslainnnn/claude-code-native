@@ -22,10 +22,8 @@
 
     const queue = h('div', { class: 'queue' });
 
-    const input = h('textarea', {
-      class: 'composer-input',
-      attrs: { rows: '2', placeholder: 'Ask Claude, or type / for commands', 'aria-label': 'Message Claude' },
-    }) as HTMLTextAreaElement;
+    const input = h('textarea', { class: 'composer-input', attrs: { rows: '2' } }) as HTMLTextAreaElement;
+    CC.brandInput(input);
 
     const attachBtn = h('button', {
       class: 'attach-btn',
@@ -153,6 +151,7 @@
     CX.announceTurnState(s);
     CX.setGuardOn(s.guardOn);
     CX.setRemoteControlOn(s.remoteControlOn, s.remoteControlError);
+    CX.setRemoteControlOffered(s.agent !== 'lumo');
     CX.setGodMode(s.godModeOn);
     CX.renderAuth(s);
     CX.renderSendMode(s);
@@ -167,17 +166,28 @@
 
   cc.state = function (s?: unknown): void {
     CX.lastState = (s as ComposerState) || null;
-    if (CX.lastState) CX.renderBoot(CX.lastState);
+    if (CX.lastState) {
+      CC.setAgent(CX.lastState.agent);
+      CX.renderBoot(CX.lastState);
+      CX.renderLumo(CX.lastState);
+    }
     if (!ensureBuilt()) return;
     renderState(CX.lastState);
   };
 
   cc.meta = function (m?: unknown): void {
-    const meta = m as { commands?: unknown; hostClipboard?: unknown; installMethods?: unknown } | null;
+    const meta = m as {
+      commands?: unknown;
+      hostClipboard?: unknown;
+      installMethods?: unknown;
+      lumoInstallMethods?: unknown;
+    } | null;
     CX.setCommands(meta && Array.isArray(meta.commands) ? (meta.commands.slice() as PaletteCommand[]) : []);
     if (meta && typeof meta.hostClipboard === 'boolean') CX.hostClipboard = meta.hostClipboard;
     if (meta && Array.isArray(meta.installMethods))
       CX.setInstallMethods(meta.installMethods.slice() as InstallMethod[]);
+    if (meta && Array.isArray(meta.lumoInstallMethods))
+      CX.setLumoInstallMethods(meta.lumoInstallMethods.slice() as InstallMethod[]);
   };
 
   cc.focusInput = function (): void {

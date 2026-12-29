@@ -37,6 +37,16 @@ class ProviderTest {
     fun `requiresApiKey is true only for third-party providers`() {
         assertFalse(Provider.ANTHROPIC.requiresApiKey)
         assertTrue(Provider.DEEPSEEK.requiresApiKey)
+        assertFalse(Provider.LUMO.requiresApiKey)
+    }
+
+    @Test
+    fun `lumo takes an optional key as LUMO_API_KEY and nothing of anthropic`() {
+        assertTrue(Provider.LUMO.acceptsApiKey)
+        assertEquals(mapOf("LUMO_API_KEY" to "lk"), Provider.launchEnv(Provider.LUMO, " lk "))
+        assertTrue(Provider.launchEnv(Provider.LUMO, "").isEmpty())
+        assertEquals(Provider.LUMO, Provider.fromId("lumo"))
+        assertEquals("Lumo Code", Provider.LUMO.agentName)
     }
 
     @Test

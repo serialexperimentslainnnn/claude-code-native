@@ -35,7 +35,10 @@ class JcefBridgeTest {
         assertNull((JcefBridge.parse("""{"type":"changeEffort","value":null}""") as Msg.ChangeEffort).value)
         assertEquals("high", (JcefBridge.parse("""{"type":"changeEffort","value":"high"}""") as Msg.ChangeEffort).value)
         assertTrue((JcefBridge.parse("""{"type":"changeThinking","on":true}""") as Msg.ChangeThinking).on)
-        assertEquals("deepseek", (JcefBridge.parse("""{"type":"changeProvider","id":"deepseek"}""") as Msg.ChangeProvider).id)
+        assertEquals(
+            "deepseek",
+            (JcefBridge.parse("""{"type":"changeProvider","id":"deepseek"}""") as Msg.ChangeProvider).id,
+        )
         assertEquals(2, (JcefBridge.parse("""{"type":"removeQueued","index":2}""") as Msg.RemoveQueued).index)
     }
 
@@ -236,6 +239,14 @@ class JcefBridgeTest {
         assertEquals(Msg.CancelLogin, JcefBridge.parse("""{"type":"cancelLogin"}"""))
         assertEquals(Msg.DismissAuth, JcefBridge.parse("""{"type":"dismissAuth"}"""))
         assertEquals(Msg.Logout, JcefBridge.parse("""{"type":"logout"}"""))
+    }
+
+    @Test
+    fun `parse the lumo onboarding messages`() {
+        assertEquals(Msg.InstallLumo("lumo-sh"), JcefBridge.parse("""{"type":"lumoInstall","method":"lumo-sh"}"""))
+        assertEquals(Msg.SetLumoPath("/opt/lumo"), JcefBridge.parse("""{"type":"lumoSetPath","path":"/opt/lumo"}"""))
+        assertEquals(Msg.LoginLumo, JcefBridge.parse("""{"type":"lumoLogin"}"""))
+        assertEquals(Msg.UseLumoKey("lk-1"), JcefBridge.parse("""{"type":"lumoUseKey","key":"lk-1"}"""))
     }
 
     @Test

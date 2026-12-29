@@ -32,14 +32,12 @@ internal class SettingsProviderSection(private val settings: ClaudeSettings) : S
         }
         addActionListener { onProviderSelectionChanged() }
     }
-    private val apiKeyField = JBPasswordField().apply {
-        emptyText.text = "Required for non-Anthropic providers — paste the provider's own issued key"
-    }
+    private val apiKeyField = JBPasswordField()
 
     override fun addTo(panel: Panel) {
         panel.group("API provider") {
             row("Provider:") { cell(providerCombo) }
-            row("API key:") { cell(apiKeyField).align(AlignX.FILL) }
+            row("Provider API key:") { cell(apiKeyField).align(AlignX.FILL) }
                 .rowComment(PROVIDER_NOTE, MAX_LINE_LENGTH_WORD_WRAP)
         }
     }
@@ -57,7 +55,7 @@ internal class SettingsProviderSection(private val settings: ClaudeSettings) : S
                 "${provider.label} requires its own API key. Enter the key, or switch the provider back to Anthropic.",
             )
         }
-        if (provider.requiresApiKey && Provider.looksLikeAnthropicKey(apiKey)) {
+        if (provider.acceptsApiKey && Provider.looksLikeAnthropicKey(apiKey)) {
             throw ConfigurationException(
                 "That looks like an Anthropic key (sk-ant-…). ${provider.label} needs a ${provider.label}-issued key — " +
                     "your Anthropic credentials are never used for another provider.",
@@ -69,12 +67,12 @@ internal class SettingsProviderSection(private val settings: ClaudeSettings) : S
         val provider = selectedProvider()
         val apiKey = String(apiKeyField.password).trim()
         s.provider = provider.id
-        if (provider.requiresApiKey) settings.setProviderApiKey(provider, apiKey)
+        if (provider.acceptsApiKey) settings.setProviderApiKey(provider, apiKey)
     }
 
     override fun changedFields(s: ClaudeSettings.State): List<Boolean> {
         val provider = selectedProvider()
-        val apiKeyChanged = provider.requiresApiKey &&
+        val apiKeyChanged = provider.acceptsApiKey &&
             String(apiKeyField.password).trim() != settings.getProviderApiKey(provider)
         return listOf(
             provider.id != s.provider,
@@ -86,15 +84,21 @@ internal class SettingsProviderSection(private val settings: ClaudeSettings) : S
 
     private fun onProviderSelectionChanged() {
         val p = selectedProvider()
-        apiKeyField.isEnabled = p.requiresApiKey
-        apiKeyField.text = if (p.requiresApiKey) settings.getProviderApiKey(p) else ""
+        apiKeyField.isEnabled = p.acceptsApiKey
+        apiKeyField.text = if (p.acceptsApiKey) settings.getProviderApiKey(p) else ""
+        apiKeyField.emptyText.text = if (p.usesLumo) LUMO_KEY_HINT else KEY_HINT
     }
 
     private companion object {
+        const val KEY_HINT = "Required for non-Anthropic providers — paste the provider's own issued key"
+
+        const val LUMO_KEY_HINT = "Optional — a Lumo API key; leave blank to use the Proton sign-in"
+
         const val PROVIDER_NOTE =
-            "<b>Anthropic</b> uses the <code>claude</code> binary's own login. Any other provider routes to its " +
-                "Anthropic-compatible endpoint and needs <b>its own issued key</b> — your Anthropic credentials are " +
-                "never reused elsewhere. Keys live in the IDE password safe. Changing the provider restarts the " +
-                "session."
+            "<b>Anthropic</b> uses the <code>claude</code> binary's own login. <b>Lumo Code</b> runs the " +
+                "<code>lumo</code> agent with your Proton sign-in, or the optional Lumo API key. Any other provider " +
+                "routes to its Anthropic-compatible endpoint and needs <b>its own issued key</b> — your Anthropic " +
+                "credentials are never reused elsewhere. Keys live in the IDE password safe. Changing the provider " +
+                "restarts the session."
     }
 }

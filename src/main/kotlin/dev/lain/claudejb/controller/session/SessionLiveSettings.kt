@@ -70,12 +70,15 @@ class SessionLiveSettings(
             return
         }
         val wasRunning = session.isRunning()
+        val sameAgent = settings.provider.usesLumo == target.usesLumo
         settings.update { it.provider = target.id }
         session.lifecycle.cachedEnv = null
         fireState()
         if (wasRunning) {
             session.systemNotice("Provider → ${target.label} — restarting session.")
-            session.restart(resume = true)
+            session.restart(resume = sameAgent)
+        } else if (!sameAgent) {
+            session.lifecycle.dismissLoginCard()
         }
     }
 
