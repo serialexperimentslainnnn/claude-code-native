@@ -454,7 +454,9 @@ through the IDE's account, and to the public Marketplace API when you ask about 
 |---|---|---|
 | Model · permission mode · effort · thinking | top Opus tier · Ask each time · high · adaptive | The launch defaults for every new chat |
 | **claude executable path** | auto-detect | A non-standard install, or an IDE that does not inherit your `PATH` |
-| **Provider** | Anthropic | An Anthropic-compatible endpoint; each provider's key is stored separately, and an `sk-ant-` key is refused in a third-party slot |
+| **lumo executable path** | auto-detect | A `lumo` installed outside `~/.local/bin` and `PATH`; kept for the IDE, never read from a project file |
+| **Provider** | Anthropic | An Anthropic-compatible endpoint, or **Lumo Code** (Proton's `lumo` agent over ACP, with its own install and Proton sign-in screens in the chat); each provider's key is stored separately, and an `sk-ant-` key is refused in a third-party slot |
+| **Lumo Code ▸ Model backend · Backend API key** | Lumo (Proton) | Let `lumo` answer through Anthropic, OpenAI or OpenRouter with a key you bring, or through a local Ollama or LM Studio; the key lives in the password safe and reaches `lumo` only as `LUMO_PROVIDER` plus that provider's own variable |
 | **Claude IDE Integration** | on: four servers, every rule, mirror on | Turn a server or a rule off, require approval for unexpected clients, stop mirroring; the flame in the chat bar is the same switch |
 | **Sensitive Guard** | every rule Enforcing | Its own page, **Settings ▸ Claude Code Security** — see [Security](#security) |
 | **Restore open chats on startup** | on | Start with a single empty chat |

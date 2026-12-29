@@ -32,6 +32,24 @@ Two consequences people notice:
   It does not run `claude auth logout`, because that would kill your terminal's
   login too.
 
+With **Lumo Code** as the provider it is different: the Proton session belongs
+to `lumo`, which keeps it in its own store, and the plugin never copies it. The
+chat's Lumo sign-in screen runs `lumo auth login` itself, the same way the
+Claude card runs `claude auth login`: it offers the sign-in link and an optional
+code field, and `lumo whoami` confirms the result. A prompt Lumo refuses with an
+expired or invalid credential opens that screen again. An optional Lumo API key is kept in the IDE's
+PasswordSafe and reaches the agent only as `LUMO_API_KEY`. Signing out runs
+`lumo logout` and removes that key.
+
+Lumo can also answer through a model backend of your own. **Settings ▸ Claude
+Code ▸ Lumo Code** picks Anthropic, OpenAI, OpenRouter, Ollama or LM Studio
+and takes that backend's key, which is kept in the PasswordSafe and handed to
+`lumo` only as `LUMO_PROVIDER` plus the backend's own variable
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY`); the two local
+backends need none. With a backend of your own no Proton sign-in is asked for.
+The chat names the agent that answers: with Lumo the composer asks Lumo, the
+answers are signed Lumo, and the account card shows what Lumo reported.
+
 ## How do I change the model?
 
 Click the **model chip** at the bottom of the chat composer. Selecting a

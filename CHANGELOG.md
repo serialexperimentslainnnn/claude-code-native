@@ -26,9 +26,28 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   [Claude Code Native — Skills and Settings](https://github.com/serialexperimentslainnnn/claude-code-native-skills-and-settings)**,
   the `~/.claude` configuration that tells Claude how to use the IDE's tools and keeps it using them.
 
+- **Lumo Code as a provider.** Choose *Lumo Code* and the chat runs Proton's `lumo` agent over the Agent Client
+  Protocol (`lumo acp`). The agent is found on its own (`~/.local/bin`, `PATH`, or the path in Settings ▸
+  Executables). When it is missing, the chat shows its own install screen with Proton's official installer; when
+  there is no Proton session, its own sign-in screen runs `lumo auth login` and finishes once Proton confirms. An
+  optional Lumo API key lives in the IDE password safe and reaches the agent only as `LUMO_API_KEY`. Settings ▸
+  Lumo Code picks the model backend `lumo` answers through — Lumo, or Anthropic, OpenAI and OpenRouter with a
+  key you bring, or a local Ollama or LM Studio — and the key reaches `lumo` only as `LUMO_PROVIDER` plus that
+  provider's own variable. The chat is branded after the agent: with Lumo the composer asks Lumo, answers are
+  signed Lumo, and the account card shows what Lumo reported and nothing from the Claude login. The model
+  menu lists Lumo's models and the IDE servers are handed to it as MCP servers. Lumo always runs in its `ask` or
+  `plan` mode, so every tool it wants to run arrives as a permission request the guard judges; *accept edits* and
+  *bypass permissions* are applied by the plugin, as for Claude. A grant is always a one-time allow, and an edited
+  input is refused, since Lumo would run the original.
+- **A warning when the CLI could not save the session.** `session_writes_lost` says whether the disk or its
+  quota was full, and whether the transcript or `~/.claude.json` lost changes.
+
 ### Changed
 - **The floor is 2026.2 (build 262.8665.258); the range runs to 263.\*.** 2025.3 and 2026.1 are no longer
   supported: the RPC API the split rests on is internal there, and the plugin uses no internal API.
+- **Protocol baseline advanced to `claude` 2.1.358 / SDK 0.3.358.** `./gradlew checkDrift` green; the surface
+  gained `session_writes_lost`, and the host-sent `get_task_output`, `mcp_read_resource` and
+  `set_has_subscribers` are triaged as not ours to answer.
 - **Streaming no longer re-renders the whole message every 30 ms.** Assistant deltas arrive on a coalescing
   drain and are appended; running rows and live tool output are patched in place.
 - **Lighter on the IDE.** The VFS is refreshed only after tools that write, not after every MCP call; live tool
@@ -57,8 +76,10 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   crash.
 - **Closed chat tabs no longer leak memory.** A closed chat is disposed through the Disposer, and open tabs
   are persisted off the EDT.
-- **The IDE no longer freezes when `claude` stops reading its input.** A CLI blocked on stdin is ended, and
-  its stdout is scanned once.
+- **The IDE no longer freezes when `claude` stops reading its input.** Every line to its stdin goes through one
+  writer thread per process, so a full pipe no longer blocks the output reader or the UI thread and cannot
+  deadlock the two processes; the writer refuses a line once the pipe breaks or its backlog passes 64 MiB. A
+  CLI blocked on stdin is ended, and its stdout is scanned once.
 - **Answers stream as they are written.** A streaming entry stays running until its message settles.
 - **A prompt with attachments is no longer lost when the session cannot start.**
 - **One malformed MCP frame no longer takes an MCP server down**, frame headers are bounded, and the bridge's
@@ -77,6 +98,10 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   toggles expose their state with `aria-pressed`; Enter while an IME is composing no longer sends; focus and
   current data survive dashboard and tab redraws; a settings row shows as pending until the host confirms it.
 - **Closing the last chat tab shows the new one.**
+- **A trackpad pinch no longer leaves the chat magnified.** The page cancels pinch and ctrl+wheel zoom, and
+  *Reload Chat View* in the tool window's ⋮ menu reloads the page at its normal size, keeping the conversation.
+- **The model menus name the models again.** A catalogue description that carries no model name is no longer
+  shown as one; the label is the display name the CLI sends.
 - **`scratch_create` keeps the name it is given.** A scratch with the same name and another extension no
   longer makes the IDE number the new one; only an exact match does. The answer carries the language the IDE
   resolved, or none, instead of an empty string.

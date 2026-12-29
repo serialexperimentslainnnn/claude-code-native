@@ -33,11 +33,26 @@ job to its IDE tool, a catalogue of engineering-standards skills and a set of or
 
 **A round of bugs, gone.** The trust dialog no longer comes back every three seconds after you press *Cancel*.
 A CLI that crashes on start is no longer restarted forever. Closed chat tabs no longer hold on to memory. The
-IDE no longer freezes when `claude` stops reading its input. A prompt with attachments is no longer lost when
-the session cannot start. One malformed message no longer takes an IDE server down. `run_configuration`
-reports the exit code of the run it started, and a batch no longer applies half its items. Closing the last
-chat tab shows the new one. A scratch file keeps the name you give it, even when one with the same name and
-another extension exists.
+IDE no longer freezes when `claude` stops reading its input, however long the session runs: what the plugin
+sends it is written on a thread of its own, so a busy CLI can no longer lock up the IDE. A prompt with
+attachments is no longer lost when the session cannot start. One malformed message no longer takes an IDE
+server down. `run_configuration` reports the exit code of the run it started, and a batch no longer applies
+half its items. The model menu lists models by name again instead of by their descriptions. If the disk fills
+up and the CLI cannot save the session, the chat says so. Closing the last chat tab shows the new one. A pinch
+on the trackpad no longer leaves the chat stuck magnified, and *Reload Chat View* in the tool window's ⋮ menu
+redraws it without restarting the IDE. A scratch file keeps the name you give it, even when one with the same
+name and another extension exists.
+
+**Lumo Code joins as a provider.** Pick *Lumo Code* in the provider menu and the chat runs Proton's `lumo`
+agent instead of `claude`, over the Agent Client Protocol. Nothing to set up: the plugin finds `lumo` on its
+own, reuses the Proton session it already holds, and fills the model menu with Lumo's models. If `lumo` is not
+installed, the chat shows its own install screen with Proton's official installer; if there is no Proton
+session yet, its own sign-in screen runs `lumo auth login` and finishes on its own once Proton confirms. An optional
+Lumo API key is kept in the IDE password safe, and Settings ▸ Lumo Code lets `lumo` answer through a backend of
+your own — Anthropic, OpenAI or OpenRouter with your key, or a local Ollama or LM Studio. The chat says who is
+answering: with Lumo it asks Lumo and signs the answers Lumo. The IDE servers are offered to Lumo as they are to Claude, and
+every tool Lumo wants to run comes to the guard and the permission card first: the plugin always starts Lumo
+in its asking mode and applies *accept edits* and *bypass permissions* itself.
 
 **The chat page works from the keyboard and with a screen reader.** Tool cards open and close from the
 keyboard, menus and the attach menu can be driven without a mouse, toggles announce their state, pressing
