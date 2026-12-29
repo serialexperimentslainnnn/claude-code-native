@@ -52,8 +52,8 @@
     if (input) brandInput(input);
   }
 
-  CC.brand = function (): AgentBrand {
-    return BRANDS[agent];
+  CC.brand = function (of?: string): AgentBrand {
+    return (of && BRANDS[of]) || BRANDS[agent];
   };
 
   CC.brandInput = brandInput;

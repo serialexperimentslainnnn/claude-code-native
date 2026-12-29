@@ -28,6 +28,11 @@
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
+body[data-agent='lumo']:not(.vibe) {
+  --accent: #6d4aff;
+  --accent-soft: rgba(109, 74, 255, 0.16);
+}
+
 * {
   box-sizing: border-box;
 }

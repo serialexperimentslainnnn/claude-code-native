@@ -108,7 +108,7 @@ interface AgentBrand {
 
 interface CcShared {
   send(obj: unknown): void;
-  brand(): AgentBrand;
+  brand(of?: string): AgentBrand;
   brandInput(input: HTMLTextAreaElement): void;
   setAgent(agent: unknown): void;
   escape(s: unknown): string;

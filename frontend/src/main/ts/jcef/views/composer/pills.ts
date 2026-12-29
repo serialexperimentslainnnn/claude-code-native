@@ -63,9 +63,9 @@
       '<g stroke="#D97757" stroke-width="1.7" stroke-linecap="round" fill="none"><path d="M8 2.4v11.2M3.15 5.2l9.7 5.6M12.85 5.2l-9.7 5.6"/></g>',
     deepseek:
       '<path d="M2.4 8.4c0-2.1 1.9-3.8 4.4-3.8 2.3 0 4.2 1.4 4.6 3.4.6-.2 1.1-.6 1.5-1.1.1 1-.3 1.9-1 2.5.5.1 1 .05 1.5-.2-.5 1.2-1.8 2.1-3.4 2.1H6.8c-2.5 0-4.4-1.8-4.4-3.9z" fill="#4D6BFE"/><circle cx="6" cy="7.7" r=".75" fill="#FFFFFF"/>',
-    lumo: '<path d="M5 3v10h6.5" stroke="#6D4AFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   };
   function providerMarkSvg(id: string): string {
+    if (id === 'lumo') return CC.brand('lumo').mark;
     const inner = PROVIDER_MARKS[id] || PROVIDER_MARKS.anthropic;
     return '<svg viewBox="0 0 16 16" aria-hidden="true">' + inner + '</svg>';
   }
