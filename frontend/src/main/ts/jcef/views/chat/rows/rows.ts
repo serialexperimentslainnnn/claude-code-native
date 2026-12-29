@@ -45,10 +45,10 @@
     const body = el('div', { class: 'body' }) as BodyEl;
     const head = el('div', { class: 'msg-head' });
     const avatar = el('span', { class: 'avatar' });
-    avatar.appendChild(el('span', { class: 'avatar-star', text: '✶' }));
+    avatar.appendChild(el('span', { class: 'avatar-star', html: CC.brand().mark }));
     avatar.appendChild(el('span', { class: 'avatar-nyan', html: CC.nyanUse ? CC.nyanUse() : '' }));
     head.appendChild(avatar);
-    head.appendChild(el('span', { class: 'name', text: 'Claude' }));
+    head.appendChild(el('span', { class: 'name', text: CC.brand().name }));
     head.appendChild(
       copyButton(function () {
         return body.__rawText || '';

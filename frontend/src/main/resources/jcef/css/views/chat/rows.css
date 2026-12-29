@@ -36,6 +36,11 @@
   color: var(--accent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
 }
+.avatar-star svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
 .msg.user .avatar {
   background: var(--surface2);
   color: var(--dim);

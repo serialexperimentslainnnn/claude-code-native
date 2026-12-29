@@ -154,6 +154,11 @@ body {
   text-align: center;
   animation: fade 0.5s var(--ease);
 }
+#empty .empty-mark svg {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
 #empty .empty-title {
   margin: 4px 0 0;
   font-size: 1.18em;

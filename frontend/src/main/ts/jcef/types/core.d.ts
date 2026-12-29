@@ -100,8 +100,17 @@ interface FlashEl extends HTMLElement {
   __ccFlashTimer?: ReturnType<typeof setTimeout> | null;
 }
 
+interface AgentBrand {
+  name: string;
+  product: string;
+  mark: string;
+}
+
 interface CcShared {
   send(obj: unknown): void;
+  brand(): AgentBrand;
+  brandInput(input: HTMLTextAreaElement): void;
+  setAgent(agent: unknown): void;
   escape(s: unknown): string;
   h(tag: string, props?: HProps | null, ...children: Child[]): HTMLElement;
   resetInShort(iso: string | null | undefined): string | null;
