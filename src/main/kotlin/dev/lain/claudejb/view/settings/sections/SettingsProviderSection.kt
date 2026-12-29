@@ -24,7 +24,7 @@ internal class SettingsProviderSection(private val settings: ClaudeSettings) : S
                 cellHasFocus: Boolean,
             ): java.awt.Component = super.getListCellRendererComponent(
                 list,
-                (value as? Provider)?.label ?: value,
+                (value as? Provider)?.menuLabel ?: value,
                 index,
                 isSelected,
                 cellHasFocus,

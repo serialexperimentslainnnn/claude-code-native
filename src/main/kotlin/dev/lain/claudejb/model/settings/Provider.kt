@@ -1,10 +1,12 @@
 package dev.lain.claudejb.model.settings
 
-enum class Provider(val id: String, val label: String, val baseUrl: String?) {
+enum class Provider(val id: String, val label: String, val baseUrl: String?, val beta: Boolean = false) {
     ANTHROPIC("anthropic", "Anthropic", null),
     DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com/anthropic"),
-    LUMO("lumo", "Lumo Code", null),
+    LUMO("lumo", "Lumo Code", null, beta = true),
     ;
+
+    val menuLabel: String get() = if (beta) "$label (beta)" else label
 
     val requiresApiKey: Boolean get() = baseUrl != null
 

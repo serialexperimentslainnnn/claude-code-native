@@ -50,6 +50,14 @@ class ProviderTest {
     }
 
     @Test
+    fun `only lumo is offered as a beta, and only in its menu label`() {
+        assertEquals("Lumo Code (beta)", Provider.LUMO.menuLabel)
+        assertEquals("Lumo Code", Provider.LUMO.label)
+        assertEquals("Anthropic", Provider.ANTHROPIC.menuLabel)
+        assertEquals("DeepSeek", Provider.DEEPSEEK.menuLabel)
+    }
+
+    @Test
     fun `fromId resolves known ids and falls back to the default`() {
         assertEquals(Provider.DEEPSEEK, Provider.fromId("deepseek"))
         assertEquals(Provider.ANTHROPIC, Provider.fromId("anthropic"))

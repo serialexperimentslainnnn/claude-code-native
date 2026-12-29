@@ -15,14 +15,14 @@ internal object JcefComposerOptions {
 
     fun providerJson(provider: Provider) = buildJsonObject {
         put("id", provider.id)
-        put("label", provider.label)
+        put("label", provider.menuLabel)
         put(
             "options",
             buildJsonArray {
                 Provider.entries.forEach { p ->
                     addJsonObject {
                         put("id", p.id)
-                        put("label", p.label)
+                        put("label", p.menuLabel)
                         put("selected", p == provider)
                     }
                 }

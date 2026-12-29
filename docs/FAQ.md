@@ -32,7 +32,7 @@ Two consequences people notice:
   It does not run `claude auth logout`, because that would kill your terminal's
   login too.
 
-With **Lumo Code** as the provider it is different: the Proton session belongs
+With **Lumo Code** as the provider (offered as a beta) it is different: the Proton session belongs
 to `lumo`, which keeps it in its own store, and the plugin never copies it. The
 chat's Lumo sign-in screen runs `lumo auth login` itself, the same way the
 Claude card runs `claude auth login`: it offers the sign-in link and an optional

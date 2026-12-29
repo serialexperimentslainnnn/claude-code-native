@@ -43,7 +43,7 @@ on the trackpad no longer leaves the chat stuck magnified, and *Reload Chat View
 redraws it without restarting the IDE. A scratch file keeps the name you give it, even when one with the same
 name and another extension exists.
 
-**Lumo Code joins as a provider.** Pick *Lumo Code* in the provider menu and the chat runs Proton's `lumo`
+**Lumo Code joins as a provider, in beta.** Pick *Lumo Code* in the provider menu and the chat runs Proton's `lumo`
 agent instead of `claude`, over the Agent Client Protocol. Nothing to set up: the plugin finds `lumo` on its
 own, reuses the Proton session it already holds, and fills the model menu with Lumo's models. If `lumo` is not
 installed, the chat shows its own install screen with Proton's official installer; if there is no Proton
