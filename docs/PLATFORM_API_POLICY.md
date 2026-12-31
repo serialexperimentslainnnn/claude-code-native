@@ -7,8 +7,8 @@ experimental one does not, so the rule needs no list. And a contract test, becau
 no warning at all — the compiler cannot see the difference.
 
 Everything below was read from the platform source of a build in the range it was written for:
-`idea/253.29346.138` for the original table, `idea/262.8665.258` and `pycharm/263.5153.49` for what the
-2026.2 floor added (the entries marked *since 261, 262 or 263*). The verification method matters:
+`idea/253.29346.138` for the original table, `idea/262.8665.258`, `pycharm/263.5153.49` and
+`idea/263.9005.84` for what the 2026.2 floor added (the entries marked *since 261, 262 or 263*). The verification method matters:
 fetch the file contents through the forge API and decode them. **A summarising fetch is not acceptable for
 code**, because it loses signatures, and an approximate signature is indistinguishable from an invented one.
 
@@ -19,7 +19,7 @@ code**, because it loses signatures, and an approximate signature is indistingui
 | The two-argument write command action runner | test-only | the named builder |
 | The runnable form of the non-blocking read action | deprecated | the callable form |
 | The document's character array getter | deprecated, scheduled for removal | the immutable character sequence, which needs no lock at all |
-| The file editor manager's navigate-to-text-editor | deprecated for removal | opening the text editor from a descriptor |
+| The file editor manager's navigate-to-text-editor | deprecated for removal | the open-file descriptor's navigate-in-editor |
 | Any listener registration without a disposable | deprecated | the overload taking a disposable |
 | The terminal's local shell widget creator, and the five-argument session creator | deprecated for removal; internal | the public shell widget creator |
 | The project root manager's module root manager getter | internal | the module root manager's own instance getter |
@@ -61,6 +61,9 @@ code**, because it loses signatures, and an approximate signature is indistingui
 | The terminal execution console's constructors and its LF-to-CRLF switch | deprecated since 261; the builder they name is 262-only | a console view from the text console builder factory, attached to the process handler |
 | The build file position's file getter | deprecated for removal since 262; its path getter is 262-only | the message event's navigatable: a file navigatable's descriptor, or an open-file descriptor |
 | The PATH utility's find-in-path family | deprecated for removal since 263; find-first is 263-only | the PATH variable value and its directory list, with the exact executable names |
+| The file editor manager's blocking open-file, open-text-editor and open-file-editor | deprecated since 263; the request-taking forms that replace them are 263-only | the open-file descriptor's navigate-in-editor, then the manager's selected editor or editor list for the file |
+| The GitHub account manager | internal since 263; the executor factory's per-account form that replaces it is 263-only | the Git HTTP credentials extension point, asking its silent providers only, for the account's server URL |
+| The GitHub request executor's suspending extension | deprecated since 263; the suspending member it names is 263-only | the executor's blocking execute with an indicator, inside the coroutine-to-indicator bridge on the IO dispatcher |
 | Implementing the composite debugger node | its single-argument too-many-children is abstract and deprecated at once, so every implementation overrides a deprecated method | a dynamic proxy of the interface, dispatching by method name |
 
 ## Tolerated, because experimental is not a promise broken
