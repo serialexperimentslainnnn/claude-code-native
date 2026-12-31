@@ -20,6 +20,7 @@
       s.context && s.context.pct,
       s.tokensOut,
       s.reasoningTokens,
+      s.tokensEstimated,
       s.costUsd,
     ]);
     if (key === readoutKey && ro.firstChild) {
@@ -42,10 +43,10 @@
     ro.appendChild(h('span', { class: 'ro-item strip-cell', text: 'Context ' + ctxPct + '%' }));
 
     const out = typeof s.tokensOut === 'number' ? s.tokensOut : 0;
-    ro.appendChild(h('span', { class: 'ro-item strip-cell', text: formatTokens(out) + ' out' }));
+    ro.appendChild(h('span', { class: 'ro-item strip-cell', text: tokenCount(out, s) + ' out' }));
 
     const reasoning = typeof s.reasoningTokens === 'number' ? s.reasoningTokens : 0;
-    ro.appendChild(h('span', { class: 'ro-item strip-cell', text: formatTokens(reasoning) + ' reasoning' }));
+    ro.appendChild(h('span', { class: 'ro-item strip-cell', text: tokenCount(reasoning, s) + ' reasoning' }));
 
     if (typeof s.costUsd === 'number' && s.costUsd > 0) {
       ro.appendChild(
@@ -109,6 +110,10 @@
     if (pct >= 85) return 'lvl-high';
     if (pct >= 65) return 'lvl-mid';
     return 'lvl-low';
+  }
+
+  function tokenCount(n: number, s: ComposerState): string {
+    return (s.tokensEstimated && n > 0 ? '~' : '') + formatTokens(n);
   }
 
   function formatTokens(n: number): string {

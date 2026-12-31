@@ -39,6 +39,19 @@ object HostLines {
 
     fun blockStop(): String = stream(buildJsonObject { put("type", "content_block_stop") })
 
+    fun outputUsage(tokens: Int): String = stream(
+        buildJsonObject {
+            put("type", "message_delta")
+            putJsonObject("usage") { put("output_tokens", tokens) }
+        },
+    )
+
+    fun thinkingTokens(tokens: Int): String = buildJsonObject {
+        put("type", "system")
+        put("subtype", "thinking_tokens")
+        put("estimated_tokens", tokens)
+    }.toString()
+
     fun textDelta(text: String): String = delta("text_delta", "text", text)
 
     fun thinkingDelta(text: String): String = delta("thinking_delta", "thinking", text)

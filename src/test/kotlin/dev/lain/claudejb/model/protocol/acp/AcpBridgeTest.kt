@@ -191,7 +191,7 @@ class AcpBridgeTest {
 
     @Test
     fun `an unsupported host request is answered with an error, not left hanging`() {
-        val result = events(ready().fromHost(ControlProtocol.of("req_5", "get_context_usage")))
+        val result = events(ready().fromHost(ControlProtocol.of("req_5", "get_session_cost")))
         assertEquals(false, result.filterIsInstance<ClaudeEvent.ControlResult>().single().success)
     }
 

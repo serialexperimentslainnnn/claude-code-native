@@ -18,6 +18,7 @@ class AcpTurn(private val cwd: String) {
     private val calls = HashMap<String, JsonObject>()
     private val announced = HashSet<String>()
     private val finished = HashSet<String>()
+    private val estimate = AcpEstimate()
     private var plans = 0
 
     fun update(update: JsonObject, out: MutableList<String>) {
@@ -29,7 +30,8 @@ class AcpTurn(private val cwd: String) {
         }
     }
 
-    fun mapped(toolCallId: String): AcpTools.Mapped = AcpTools.map(calls[toolCallId] ?: JsonObject(emptyMap()), cwd)
+    fun mapped(toolCallId: String, unannounced: JsonObject = JsonObject(emptyMap())): AcpTools.Mapped =
+        AcpTools.map(calls[toolCallId] ?: unannounced, cwd)
 
     fun announce(toolCall: JsonObject, out: MutableList<String>): String? {
         val id = toolCall.str("toolCallId") ?: return null
@@ -39,8 +41,14 @@ class AcpTurn(private val cwd: String) {
         return id
     }
 
+    fun finish(out: MutableList<String>) {
+        flush(out)
+        estimate.reset()
+    }
+
     fun flush(out: MutableList<String>) {
         if (!open) return
+        out += HostLines.outputUsage(AcpEstimate.tokens(thought.length + text.length))
         out += HostLines.blockStop()
         if (thought.isNotEmpty()) out += HostLines.assistantThinking(thought.toString())
         if (text.isNotEmpty()) out += HostLines.assistantText(text.toString())
@@ -56,11 +64,13 @@ class AcpTurn(private val cwd: String) {
         if (if (thinking) text.isNotEmpty() else thought.isNotEmpty()) flush(out)
         if (!open) {
             out += HostLines.messageStart()
+            estimate.report(out)
             open = true
         }
         if (thinking) {
             thought.append(piece)
             out += HostLines.thinkingDelta(piece)
+            estimate.thought(piece, out)
         } else {
             text.append(piece)
             out += HostLines.textDelta(piece)

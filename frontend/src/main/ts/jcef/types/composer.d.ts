@@ -54,6 +54,7 @@ interface ComposerState {
   context?: { pct?: number } | null;
   tokensOut?: number;
   reasoningTokens?: number;
+  tokensEstimated?: boolean;
   costUsd?: number;
   usage?: UsageWindow[];
   [field: string]: unknown;

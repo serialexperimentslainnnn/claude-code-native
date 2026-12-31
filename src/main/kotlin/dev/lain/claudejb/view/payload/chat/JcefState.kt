@@ -58,6 +58,7 @@ object JcefState {
             put("needsLogin", session.lifecycle.needsLogin)
             put("agent", if (settings.provider.usesLumo) "lumo" else "claude")
 
+            put("tokensEstimated", settings.provider.usesLumo)
             put("reasoningTokens", session.turn.liveThinkingTokens)
 
             val suffix = StatusLineFormatter.thinkingSuffix(session.turn.liveThinkingTokens)

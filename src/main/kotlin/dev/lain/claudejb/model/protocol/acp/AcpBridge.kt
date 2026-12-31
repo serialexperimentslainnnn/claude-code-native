@@ -31,6 +31,7 @@ class AcpBridge(private val launch: AcpLaunch) {
     private val catalog = AcpCatalog()
     private val turn = AcpTurn(launch.cwd)
     private val asks = AcpAsks(turn)
+    private val usage = AcpUsage()
     private var nextId = 0L
     private var aligning = 0
     private var sessionId = ""
@@ -72,6 +73,9 @@ class AcpBridge(private val launch: AcpLaunch) {
             "set_model" -> setModel(id, request.str("model"), out)
 
             "set_permission_mode" -> setMode(id, AcpLaunch.modeFor(request.str("mode").orEmpty()), out)
+
+            "get_context_usage" ->
+                out.host += usage.context()?.let { ControlProtocol.success(id, it) } ?: ControlProtocol.error(id, NO_USAGE)
 
             else -> out.host += ControlProtocol.error(id, "Lumo Code does not support $subtype")
         }
@@ -116,6 +120,7 @@ class AcpBridge(private val launch: AcpLaunch) {
             "available_commands_update" -> out.host += HostLines.commands(catalog.adoptCommands(update))
             "config_option_update" -> catalog.adoptOptions(update["configOptions"] as? JsonArray)
             "current_mode_update" -> update.str("currentModeId")?.let { catalog.mode = it }
+            "usage_update" -> usage.adopt(update)
             else -> if (!loading) turn.update(update, out.host)
         }
     }
@@ -201,7 +206,7 @@ class AcpBridge(private val launch: AcpLaunch) {
     private fun initialized(id: String): String = ControlProtocol.success(id, catalog.initializeResponse(launch.account))
 
     private fun finished(error: JsonObject?, result: JsonObject, out: Out) {
-        turn.flush(out.host)
+        turn.finish(out.host)
         asks.cancelAll(out, tellAgent = false)
         val text = if (error != null) message(error) else STOPS[result.str("stopReason")]
         out.host += HostLines.result(sessionId, text != null, text.orEmpty())
@@ -232,6 +237,7 @@ class AcpBridge(private val launch: AcpLaunch) {
     private companion object {
         const val NOT_SIGNED_IN = "Not logged in to Lumo Code. Sign in with Proton to continue."
         val AUTH_HINTS = listOf("http 401", "unauthorized", "invalid or expired api key", "invalid api key", "not logged in")
+        const val NO_USAGE = "Lumo Code has not reported its context yet"
         const val LOST = "That Lumo conversation is no longer available — started a new one."
         val STOPS = mapOf(
             "refusal" to "Lumo declined to continue this turn.",

@@ -52,6 +52,15 @@ describe('composer readout', () => {
     expect(text).toContain('reasoning');
   });
 
+  it('marks estimated counts, and never a zero', () => {
+    win.cc.state({ running: true, tokensEstimated: true, tokensOut: 1500, reasoningTokens: 0 });
+    expect(readoutText()).toContain('~1.5k out');
+    expect(readoutText()).toContain('0 reasoning');
+    expect(readoutText()).not.toContain('~0');
+    win.cc.state({ running: true, tokensEstimated: false, tokensOut: 1500, reasoningTokens: 0 });
+    expect(readoutText()).not.toContain('~');
+  });
+
   it('keeps cost gated — a currency amount of zero is noise, not information', () => {
     win.cc.state({ running: true, starting: false });
     expect(readoutText()).not.toContain('$');
