@@ -34,13 +34,17 @@ class AcpTurn(private val cwd: String, private val own: Set<String> = emptySet()
     fun mapped(toolCallId: String, unannounced: JsonObject = JsonObject(emptyMap())): AcpTools.Mapped =
         AcpTools.map(calls[toolCallId] ?: unannounced, cwd, own)
 
-    fun announce(toolCall: JsonObject, out: MutableList<String>): String? {
+    fun announce(toolCall: JsonObject, out: MutableList<String>, patient: Boolean = false): String? {
         val id = toolCall.str("toolCallId") ?: return null
         flush(out)
         merge(id, toolCall)
+        if (patient && awaitsInput(calls.getValue(id))) return id
         if (announced.add(id)) mapped(id).let { out += HostLines.toolUse(id, it.name, it.input) }
         return id
     }
+
+    private fun awaitsInput(call: JsonObject): Boolean =
+        AcpOwn.awaitsInput(call.str("title"), call["rawInput"] as? JsonObject ?: JsonObject(emptyMap()), own)
 
     fun finish(out: MutableList<String>) {
         flush(out)
@@ -84,9 +88,10 @@ class AcpTurn(private val cwd: String, private val own: Set<String> = emptySet()
         settled.isNotEmpty() && settled.all(AcpOwn::isOwn) && AcpOwn.isNote(piece)
 
     private fun call(update: JsonObject, out: MutableList<String>) {
-        val id = announce(update, out) ?: return
         val status = update.str("status")
-        if ((status != "completed" && status != "failed") || !finished.add(id)) return
+        val over = status == "completed" || status == "failed"
+        val id = announce(update, out, patient = !over) ?: return
+        if (!over || !finished.add(id)) return
         val name = mapped(id).name
         settled += name
         val text = resultText(update).let { if (AcpOwn.isOwn(name)) AcpOwn.withoutNote(it) else AcpOwn.unfenced(it) }

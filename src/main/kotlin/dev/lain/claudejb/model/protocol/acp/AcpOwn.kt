@@ -15,21 +15,41 @@ object AcpOwn {
 
     private val NAME = Regex("mcp__[a-z]+__(domains|tools|run)")
 
+    private val BARE = Regex("mcp-([a-z]+)__(domains|tools|run)")
+
+    private val RUN_KEYS = setOf("tool", "args")
+
     private val FENCED = Regex("(`{3,})\n(.*)\n\\1", RegexOption.DOT_MATCHES_ALL)
 
     private val TRAILING_NOTE = Regex("\\s*\\[Lumo Code note: " + Regex.escape(UNTRUSTED) + "[^\\n]*]\\s*$")
 
     fun map(title: String?, raw: JsonObject, servers: Set<String>): AcpTools.Mapped? {
         val input = withoutLabel(raw)
-        return named(title, servers)?.takeIf { it.input == input }
+        return bare(title, servers)?.takeIf { fits(it.name, input) }?.copy(input = input)
+            ?: named(title, servers)?.takeIf { it.input == input }
     }
+
+    fun awaitsInput(title: String?, raw: JsonObject, servers: Set<String>): Boolean =
+        bare(title, servers) != null && map(title, raw, servers) == null
 
     fun named(title: String?, servers: Set<String>): AcpTools.Mapped? {
         val (server, meta, json) = TITLE.matchEntire(title ?: return null)?.destructured ?: return null
         if (server !in servers) return null
-        val input = arguments(json) ?: return null
-        val name = "mcp__${server}__$meta"
-        return AcpTools.Mapped(name, name, withoutLabel(input))
+        return mapped(server, meta, withoutLabel(arguments(json) ?: return null))
+    }
+
+    private fun bare(title: String?, servers: Set<String>): AcpTools.Mapped? {
+        val (server, meta) = BARE.matchEntire(title ?: return null)?.destructured ?: return null
+        return mapped(server, meta, JsonObject(emptyMap())).takeIf { server in servers }
+    }
+
+    private fun mapped(server: String, meta: String, input: JsonObject): AcpTools.Mapped =
+        "mcp__${server}__$meta".let { AcpTools.Mapped(it, it, input) }
+
+    private fun fits(name: String, input: JsonObject): Boolean = when (name.substringAfterLast("__")) {
+        "run" -> (input["tool"] as? JsonPrimitive)?.isString == true && RUN_KEYS.containsAll(input.keys)
+        "tools" -> input.keys == setOf("domain")
+        else -> input.isEmpty()
     }
 
     fun isOwn(name: String): Boolean = NAME.matches(name)
