@@ -46,7 +46,9 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   signed Lumo, and the account card shows what Lumo reported and nothing from the Claude login. The model
   menu lists Lumo's models and the IDE servers are handed to it as MCP servers, named to it as the plugin's own:
   their calls are asked, granted and drawn as the same `code ▸ …` cards as Claude's, and the untrusted-content
-  note Lumo shows under every MCP result is not drawn for them. Lumo has no quota bars, no Remote Control, no
+  note Lumo shows under every MCP result is not drawn for them. From Lumo Code 0.6.10 the plugin's instructions
+  go into Lumo's system prompt, so a resumed chat has them too; an earlier Lumo gets them with the first
+  message. Lumo has no quota bars, no Remote Control, no
   *Review This Session's Changes* and no switch to turn one MCP server off for a single chat; *Reconnect*
   restarts the chat, and *Restore* on an edit reverts from the plugin's snapshot. Lumo always runs in its `ask` or
   `plan` mode, and every permission it asks for is judged by the guard; *accept edits* and *bypass permissions*
