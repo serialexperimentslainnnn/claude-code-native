@@ -33,13 +33,22 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   confirms. The session is kept in the IDE password safe, never in a plain file, and a login made in a terminal is
   moved there too; the agent receives only a key, as `LUMO_API_KEY`, so chats do not sync to the Proton account.
   Signing out revokes the session at Proton. An optional Lumo API key is stored the same way. Context usage is what
-  Lumo reports; output and reasoning tokens are estimates marked `~`. Choosing Lumo in Settings or in the chat
-  takes over the open chats. Settings ▸
+  Lumo reports; output and reasoning tokens are estimates marked `~`. **Every chat tab keeps its own
+  provider**: the provider menu of a chat changes that chat alone, the provider in Settings is the one new chats
+  start on, and a restored tab comes back on the one it had. A restored Lumo chat shows the conversation Lumo
+  replays, *Open Previous Session* lists Lumo's conversations beside Claude's, a fork starts a Lumo conversation
+  of its own that carries what was said, a rename reaches Lumo as `/rename`, a side question is sent as a
+  prompt, and a message sent while Lumo is working waits its turn. Lumo keeps its own model, apart from
+  Claude's. Settings ▸
   Lumo Code picks the model backend `lumo` answers through — Lumo, or Anthropic, OpenAI and OpenRouter with a
   key you bring, or a local Ollama or LM Studio — and the key reaches `lumo` only as `LUMO_PROVIDER` plus that
   provider's own variable. The chat is branded after the agent: with Lumo the composer asks Lumo, answers are
   signed Lumo, and the account card shows what Lumo reported and nothing from the Claude login. The model
-  menu lists Lumo's models and the IDE servers are handed to it as MCP servers. Lumo always runs in its `ask` or
+  menu lists Lumo's models and the IDE servers are handed to it as MCP servers, named to it as the plugin's own:
+  their calls are asked, granted and drawn as the same `code ▸ …` cards as Claude's, and the untrusted-content
+  note Lumo shows under every MCP result is not drawn for them. Lumo has no quota bars, no Remote Control, no
+  *Review This Session's Changes* and no switch to turn one MCP server off for a single chat; *Reconnect*
+  restarts the chat, and *Restore* on an edit reverts from the plugin's snapshot. Lumo always runs in its `ask` or
   `plan` mode, and every permission it asks for is judged by the guard; *accept edits* and *bypass permissions*
   are applied by the plugin, as for Claude. Lumo does not ask to read or search inside the project, to use an MCP
   tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. A grant is always

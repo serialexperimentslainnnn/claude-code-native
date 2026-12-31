@@ -61,6 +61,21 @@ backends need none. With a backend of your own no Proton sign-in is asked for.
 The chat names the agent that answers: with Lumo the composer asks Lumo, the
 answers are signed Lumo, and the account card shows what Lumo reported.
 
+**Every chat tab keeps its own provider.** The provider menu of a chat changes
+that chat alone, so a Claude chat and a Lumo chat can be open side by side. The
+provider in Settings is the one new chats start on, and a restored tab comes back
+on the one it had. With Lumo, a restored chat shows the conversation Lumo replays,
+*Open Previous Session* lists Lumo's conversations beside Claude's, a fork starts
+a Lumo conversation of its own that carries what was said, and a message sent
+while Lumo is working waits its turn. Lumo keeps its own model, apart from Claude's.
+
+**What Lumo does not have.** Quota bars, Remote Control and *Review This Session's
+Changes*. One MCP server cannot be switched off for a single chat, because Lumo
+takes its servers when the chat starts; *Reconnect* restarts the chat. Effort,
+extended thinking, max turns and additional directories are options of the `claude`
+CLI and do not reach `lumo`. *Restore* on an edit reverts the file from the
+snapshot the plugin took before the write.
+
 The composer's counters work with Lumo too. **Context** is the figure Lumo reports.
 **Output** and **reasoning** are estimated from the length of the text and carry a `~`,
 because Lumo does not report them. There are no quota bars: Proton exposes no limit,

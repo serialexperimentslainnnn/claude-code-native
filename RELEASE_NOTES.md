@@ -56,8 +56,12 @@ deleted, so a terminal `lumo` asks you to sign in again, and chats do not sync t
 composer counts Lumo's context, and estimates its output and reasoning tokens, marked `~`. A
 Lumo API key of your own is an option, and Settings ▸ Lumo Code lets `lumo` answer through a backend of
 your own — Anthropic, OpenAI or OpenRouter with your key, or a local Ollama or LM Studio. The chat says who is
-answering: with Lumo it asks Lumo and signs the answers Lumo. The IDE servers are offered to Lumo as they are to Claude, and
-every permission Lumo asks for goes through the guard first: the plugin always starts Lumo in its asking mode and
+answering: with Lumo it asks Lumo and signs the answers Lumo. **Every chat tab keeps its own provider**, so a
+Claude chat and a Lumo chat can sit side by side: the provider menu changes that chat alone, and the provider in
+Settings is the one new chats start on. A Lumo chat restores, forks, renames and lists its earlier conversations
+like a Claude one, and a message sent while Lumo is working waits its turn. The IDE servers are offered to Lumo
+as they are to Claude and drawn as the same cards. What Lumo does not have: quota bars, Remote Control, the
+session-wide diff and turning one MCP server off for a single chat. Every permission Lumo asks for goes through the guard first: the plugin always starts Lumo in its asking mode and
 applies *accept edits* and *bypass permissions* itself. Lumo does not ask to read or search inside the project, to
 use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those.
 
