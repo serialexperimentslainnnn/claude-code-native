@@ -29,16 +29,22 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
 - **Lumo Code as a provider.** Choose *Lumo Code* and the chat runs Proton's `lumo` agent over the Agent Client
   Protocol (`lumo acp`). The agent is found on its own (`~/.local/bin`, `PATH`, or the path in Settings ▸
   Executables). When it is missing, the chat shows its own install screen with Proton's official installer; when
-  there is no Proton session, its own sign-in screen runs `lumo auth login` and finishes once Proton confirms. An
-  optional Lumo API key lives in the IDE password safe and reaches the agent only as `LUMO_API_KEY`. Settings ▸
+  there is no Proton session, its own sign-in screen runs `lumo login`, opens the browser and finishes once Proton
+  confirms. The session is kept in the IDE password safe, never in a plain file, and a login made in a terminal is
+  moved there too; the agent receives only a key, as `LUMO_API_KEY`, so chats do not sync to the Proton account.
+  Signing out revokes the session at Proton. An optional Lumo API key is stored the same way. Context usage is what
+  Lumo reports; output and reasoning tokens are estimates marked `~`. Choosing Lumo in Settings or in the chat
+  takes over the open chats. Settings ▸
   Lumo Code picks the model backend `lumo` answers through — Lumo, or Anthropic, OpenAI and OpenRouter with a
   key you bring, or a local Ollama or LM Studio — and the key reaches `lumo` only as `LUMO_PROVIDER` plus that
   provider's own variable. The chat is branded after the agent: with Lumo the composer asks Lumo, answers are
   signed Lumo, and the account card shows what Lumo reported and nothing from the Claude login. The model
   menu lists Lumo's models and the IDE servers are handed to it as MCP servers. Lumo always runs in its `ask` or
-  `plan` mode, so every tool it wants to run arrives as a permission request the guard judges; *accept edits* and
-  *bypass permissions* are applied by the plugin, as for Claude. A grant is always a one-time allow, and an edited
-  input is refused, since Lumo would run the original.
+  `plan` mode, and every permission it asks for is judged by the guard; *accept edits* and *bypass permissions*
+  are applied by the plugin, as for Claude. Lumo does not ask to read or search inside the project, to use an MCP
+  tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. A grant is always
+  a one-time allow, *Always allow* covers a Lumo tool only when it is provably the built-in it resembles, and an
+  edited input is refused, since Lumo would run the original.
 - **A warning when the CLI could not save the session.** `session_writes_lost` says whether the disk or its
   quota was full, and whether the transcript or `~/.claude.json` lost changes.
 

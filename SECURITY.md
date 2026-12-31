@@ -176,6 +176,13 @@ both moves closed a plaintext-at-rest problem rather than a theoretical one.
   the credential reaches the binary as an environment variable, and the plugin
   holds no OAuth client and calls no token endpoint. Renewal (5.0.1) goes through
   the binary's own non-interactive refresh branch, so that invariant is intact.
+- **The Lumo session (6.5.0).** `lumo login` writes a Proton session, a master key and
+  an API key to `credentials.json`. The plugin runs it with `LUMO_HOME` set to a private
+  temporary folder, moves the result into the safe and deletes the folder; a
+  `~/.lumo/credentials.json` from your own terminal is harvested and deleted as well,
+  and only after the safe has read the value back. The agent gets the API key alone, as
+  `LUMO_API_KEY`. The session is written to disk again only to sign out, in another
+  private folder that lasts as long as `lumo logout`.
 - **API keys** live in their own per-provider slot, so no provider's key can
   overwrite another's, and are applied only when that provider is selected.
 - **The settings document (5.5.0).** Previously `.idea/claude-code.xml`: per
@@ -184,9 +191,11 @@ both moves closed a plaintext-at-rest problem rather than a theoretical one.
   ends up. The legacy file is deleted only after the safe has accepted the copy.
 
 Credentials are passed in the environment, **never in argv** (where `ps` would
-show them), and never reach a log, the transcript or any exported XML. Sign-out
-clears the plugin's safe and nothing else — running `auth logout` from an IDE
-button would destroy the user's terminal login too.
+show them), and never reach a log, the transcript or any exported XML. Signing out
+of Claude clears the plugin's safe and nothing else — running `auth logout` from an
+IDE button would destroy the user's terminal login too. Signing out of Lumo also runs
+`lumo logout`, because its key stays valid at Proton until it is revoked; when Proton
+does not confirm, the plugin says so.
 
 ## The sensitive-data lock (4.3.1) — deterministic, not an "AI guardrail"
 

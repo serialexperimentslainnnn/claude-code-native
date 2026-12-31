@@ -32,14 +32,25 @@ Two consequences people notice:
   It does not run `claude auth logout`, because that would kill your terminal's
   login too.
 
-With **Lumo Code** as the provider (offered as a beta) it is different: the Proton session belongs
-to `lumo`, which keeps it in its own store, and the plugin never copies it. The
-chat's Lumo sign-in screen runs `lumo auth login` itself, the same way the
-Claude card runs `claude auth login`: it offers the sign-in link and an optional
-code field, and `lumo whoami` confirms the result. A prompt Lumo refuses with an
-expired or invalid credential opens that screen again. An optional Lumo API key is kept in the IDE's
-PasswordSafe and reaches the agent only as `LUMO_API_KEY`. Signing out runs
-`lumo logout` and removes that key.
+**Lumo Code** as the provider (offered as a beta) works the same way with your
+Proton account. The chat's Lumo sign-in screen runs `lumo login` in a private
+temporary folder, opens the sign-in link in your browser, and moves the resulting
+session into the PasswordSafe; the folder is deleted whether the sign-in finishes,
+fails or is cancelled. The agent receives only the key Proton issued for this
+machine, as `LUMO_API_KEY`. A Lumo API key you type yourself is stored the same way
+and takes precedence. A prompt Lumo refuses with an expired or invalid credential
+opens the sign-in screen again.
+
+- **A Lumo login made in your own terminal is also harvested**, and
+  `~/.lumo/credentials.json` is deleted: your terminal `lumo` will ask you to log in
+  again. A session kept in the macOS Keychain stays there and `lumo` keeps using it.
+- **Chats do not sync to your Proton account**, because the agent runs with the key
+  alone and not with the whole session.
+- **Signing out runs `lumo logout`**, which revokes the session and the key at Proton,
+  and clears the PasswordSafe. If Proton does not confirm it, the notification says so.
+- **The guard judges what Lumo asks permission for.** Lumo does not ask to read or
+  search inside the project, to use an MCP tool marked read-only, or for what your own
+  Lumo rules allow, so the guard does not see those.
 
 Lumo can also answer through a model backend of your own. **Settings ▸ Claude
 Code ▸ Lumo Code** picks Anthropic, OpenAI, OpenRouter, Ollama or LM Studio
@@ -49,6 +60,11 @@ and takes that backend's key, which is kept in the PasswordSafe and handed to
 backends need none. With a backend of your own no Proton sign-in is asked for.
 The chat names the agent that answers: with Lumo the composer asks Lumo, the
 answers are signed Lumo, and the account card shows what Lumo reported.
+
+The composer's counters work with Lumo too. **Context** is the figure Lumo reports.
+**Output** and **reasoning** are estimated from the length of the text and carry a `~`,
+because Lumo does not report them. There are no quota bars: Proton exposes no limit,
+percentage or reset time.
 
 ## How do I change the model?
 

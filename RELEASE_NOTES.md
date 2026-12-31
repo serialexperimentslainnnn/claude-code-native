@@ -1,5 +1,8 @@
 ## v6.5.0 — 2026-10-02
 
+**First, an apology.** I have been out of action for a while and could not keep up with maintaining the plugin.
+I am sorry for the wait, and for the issues and messages left without an answer. Thank you for your patience.
+
 **The chat works in Remote Development.** Until now, in a remote setup the plugin loaded only on the host, where
 the chat page cannot be drawn. The plugin is now split in two: the tool window and the embedded browser run
 where you see them — in JetBrains Client — and the sessions, the IDE servers, the guard, your settings, Git and
@@ -45,14 +48,18 @@ name and another extension exists.
 
 **Lumo Code joins as a provider, in beta.** Pick *Lumo Code* in the provider menu and the chat runs Proton's `lumo`
 agent instead of `claude`, over the Agent Client Protocol. Nothing to set up: the plugin finds `lumo` on its
-own, reuses the Proton session it already holds, and fills the model menu with Lumo's models. If `lumo` is not
+own, picks up the Proton session it already holds, and fills the model menu with Lumo's models. If `lumo` is not
 installed, the chat shows its own install screen with Proton's official installer; if there is no Proton
-session yet, its own sign-in screen runs `lumo auth login` and finishes on its own once Proton confirms. An optional
-Lumo API key is kept in the IDE password safe, and Settings ▸ Lumo Code lets `lumo` answer through a backend of
+session yet, its own sign-in screen opens your browser and finishes on its own once Proton confirms. The session
+lives in the IDE password safe, as the Claude one does: a login found in `~/.lumo` is moved there and the file is
+deleted, so a terminal `lumo` asks you to sign in again, and chats do not sync to your Proton account. The
+composer counts Lumo's context, and estimates its output and reasoning tokens, marked `~`. A
+Lumo API key of your own is an option, and Settings ▸ Lumo Code lets `lumo` answer through a backend of
 your own — Anthropic, OpenAI or OpenRouter with your key, or a local Ollama or LM Studio. The chat says who is
 answering: with Lumo it asks Lumo and signs the answers Lumo. The IDE servers are offered to Lumo as they are to Claude, and
-every tool Lumo wants to run comes to the guard and the permission card first: the plugin always starts Lumo
-in its asking mode and applies *accept edits* and *bypass permissions* itself.
+every permission Lumo asks for goes through the guard first: the plugin always starts Lumo in its asking mode and
+applies *accept edits* and *bypass permissions* itself. Lumo does not ask to read or search inside the project, to
+use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those.
 
 **The chat page works from the keyboard and with a screen reader.** Tool cards open and close from the
 keyboard, menus and the attach menu can be driven without a mouse, toggles announce their state, pressing
