@@ -84,9 +84,10 @@ class ClaudeLoginFlow(
 
         val exit = runCatching { proc.waitFor() }.getOrDefault(-1)
         val out = acc.toString()
-        log.debug { "claude login finished (exit=$exit):\n${LoginOutputParser.redactSecrets(out)}" }
         val success = exit == 0 && !LoginOutputParser.looksLikeFailure(out)
-        finish(listener, success, LoginOutputParser.resultMessage(out, success))
+        val message = LoginOutputParser.resultMessage(out, success)
+        log.debug { "login finished (exit=$exit): $message" }
+        finish(listener, success, message)
     }
 
     private fun scan(text: String, listener: Listener) {
