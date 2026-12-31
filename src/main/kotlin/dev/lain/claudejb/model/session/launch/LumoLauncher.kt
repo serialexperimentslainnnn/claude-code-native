@@ -12,11 +12,19 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import java.io.File
 
 object LumoLauncher {
 
-    fun args(opts: LaunchOptions, cwd: String): List<String> =
-        listOf("--mode", AcpLaunch.modeFor(opts.permissionMode), "acp", "-C", cwd)
+    fun args(opts: LaunchOptions, cwd: String, systemPrompt: File? = null): List<String> =
+        listOf("--mode", AcpLaunch.modeFor(opts.permissionMode)) +
+            (systemPrompt?.let { listOf("--append-system-prompt-file", it.absolutePath) } ?: emptyList()) +
+            listOf("acp", "-C", cwd)
+
+    fun systemText(opts: LaunchOptions, helper: McpConfigBuilder.HelperParams? = SessionLauncher.resolveHelper()): String =
+        listOf(SessionLauncher.systemPrompt(opts), if (ownServers(opts, helper).isEmpty()) "" else TRUST)
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
 
     fun acp(
         opts: LaunchOptions,
@@ -33,9 +41,7 @@ object LumoLauncher {
             resumeId = opts.sessionId.takeIf { resume && !opts.fork },
             mode = AcpLaunch.modeFor(opts.permissionMode),
             model = opts.model,
-            prelude = listOf(SessionLauncher.systemPrompt(opts), if (own.isEmpty()) "" else TRUST, carried)
-                .filter { it.isNotBlank() }
-                .joinToString("\n\n"),
+            prelude = listOf(systemText(opts, helper), carried).filter { it.isNotBlank() }.joinToString("\n\n"),
             account = account,
             clientVersion = PluginIdentity.PLUGIN_VERSION,
             rules = SessionLauncher.rulesBlock(opts),

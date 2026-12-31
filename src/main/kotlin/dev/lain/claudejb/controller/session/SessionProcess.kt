@@ -5,6 +5,7 @@ import dev.lain.claudejb.controller.mcp.IdeMcpService
 import dev.lain.claudejb.controller.process.AgentProcess
 import dev.lain.claudejb.controller.process.ClaudeProcess
 import dev.lain.claudejb.controller.process.lumo.LumoProcess
+import dev.lain.claudejb.controller.process.lumo.LumoSystemPrompt
 import dev.lain.claudejb.model.protocol.ClaudeEvent
 import dev.lain.claudejb.model.protocol.acp.AcpBridge
 import dev.lain.claudejb.model.session.launch.IdeServer
@@ -94,8 +95,11 @@ class SessionProcess(
     ): AgentProcess {
         val cwd = workDir.absolutePath
         val account = LumoLogin.emailFor(env[Provider.LUMO_API_KEY])
-        val bridge = AcpBridge(LumoLauncher.acp(opts, cwd, resume, account, s.persistence.carried))
-        return LumoProcess(binary, workDir, LumoLauncher.args(opts, cwd), bridge, env, onEvent, ended)
+        val carried = s.persistence.carried
+        val system = LumoSystemPrompt.file(binary, LumoLauncher.systemText(opts))
+        val launch = LumoLauncher.acp(opts, cwd, resume, account, carried)
+        val bridge = AcpBridge(if (system == null) launch else launch.copy(prelude = carried))
+        return LumoProcess(binary, workDir, LumoLauncher.args(opts, cwd, system), bridge, env, onEvent, ended)
     }
 
     private fun ideSockets(): Map<IdeServer, String> {

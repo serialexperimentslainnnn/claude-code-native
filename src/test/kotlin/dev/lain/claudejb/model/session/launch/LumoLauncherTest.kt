@@ -25,6 +25,23 @@ class LumoLauncherTest {
     }
 
     @Test
+    fun `a system prompt file is named to lumo before acp, where its options go`() {
+        val file = File("/sys/system-prompt-1.md")
+        assertEquals(
+            listOf("--mode", "ask", "--append-system-prompt-file", file.absolutePath, "acp", "-C", "/w"),
+            LumoLauncher.args(LaunchOptions(), "/w", file),
+        )
+    }
+
+    @Test
+    fun `what goes in the system prompt is what the first message carries without it`() {
+        val text = LumoLauncher.systemText(withIde, helper)
+        assertTrue(TRUSTED in text)
+        assertEquals(text, LumoLauncher.acp(withIde, "/w", resume = false, account = "", helper = helper).prelude)
+        assertFalse(TRUSTED in LumoLauncher.systemText(LaunchOptions(), null))
+    }
+
+    @Test
     fun `the IDE servers are offered as stdio entries through the helper`() {
         val opts = LaunchOptions(ideIntegration = true, ideSockets = mapOf(IdeServer.entries.first() to "/s.sock"))
         val helper = McpConfigBuilder.HelperParams(File("/jdk/bin/java"), File("/lib/helper.jar"))
