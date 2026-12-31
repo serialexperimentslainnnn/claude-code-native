@@ -170,6 +170,10 @@ object JcefBridge {
         "cancelLogin" -> Msg.CancelLogin
         "dismissAuth" -> Msg.DismissAuth
         "logout" -> Msg.Logout
+        else -> parseLumoOnboarding(type, f)
+    }
+
+    private fun parseLumoOnboarding(type: String, f: Fields): Msg? = when (type) {
         "lumoInstall" -> Msg.InstallLumo(f.text("method"))
         "lumoSetPath" -> Msg.SetLumoPath(f.text("path"))
         "lumoLogin" -> Msg.LoginLumo
