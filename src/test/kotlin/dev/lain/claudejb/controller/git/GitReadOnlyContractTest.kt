@@ -82,6 +82,7 @@ class GitReadOnlyContractTest {
             "git4idea.branch.GitBranchesCollection",
             "git4idea.history.GitFileHistory",
             "git4idea.history.GitHistoryUtils",
+            "git4idea.remote.GitHttpAuthDataProvider",
             "git4idea.repo.GitBranchTrackInfo",
             "git4idea.repo.GitRemote",
             "git4idea.repo.GitRepository",

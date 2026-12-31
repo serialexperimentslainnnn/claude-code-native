@@ -16,12 +16,15 @@ import git4idea.GitRevisionNumber
 import git4idea.branch.GitBranchesCollection
 import git4idea.history.GitFileHistory
 import git4idea.history.GitHistoryUtils
+import git4idea.remote.GitHttpAuthDataProvider
 import git4idea.repo.GitBranchTrackInfo
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
 import git4idea.repo.GitRepositoryManager
 
-internal class GitGateway : GitAccess {
+internal class GitGateway :
+    GitAccess,
+    GitCredentials {
 
     override fun repositoryRoots(project: Project): List<VirtualFile> = repositories(project).map { it.root }
 
@@ -124,6 +127,11 @@ internal class GitGateway : GitAccess {
 
     override fun midOperation(project: Project, root: VirtualFile): Boolean =
         repositoryAt(project, root)?.state in RESOLVING_STATES
+
+    override fun storedPassword(project: Project, url: String): String? =
+        GitHttpAuthDataProvider.EP_NAME.extensionList
+            .filter { it.isSilent }
+            .firstNotNullOfOrNull { it.getAuthData(project, url)?.password }
 
     private fun repositories(project: Project): List<GitRepository> = GitRepositoryManager.getInstance(project).repositories
 

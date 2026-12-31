@@ -26,8 +26,8 @@ class FocusContractTest {
             }
         }
         assertEquals(emptyList<String>(), hits) {
-            "A tool call must reveal without focusing: ToolWindow.activate(runnable, false), openFile(file, false), " +
-                "openTextEditor(descriptor, false), navigate(false), setSelectedContent(content, false), and " +
+            "A tool call must reveal without focusing: ToolWindow.activate(runnable, false), " +
+                "navigateInEditor(project, false), navigate(false), setSelectedContent(content, false), and " +
                 "ServiceViewManager.select(…, focus = false). Only $KEEPER may request focus, and only to give it back."
         }
     }
@@ -51,6 +51,7 @@ class FocusContractTest {
         val STEALS = listOf(
             Regex("""\.activate\((?:[^)]*,\s*)?true\)"""),
             Regex("""open(File|TextEditor)\([^)]*,\s*true\)"""),
+            Regex("""navigateInEditor\([^)]*,\s*true\)"""),
             Regex("""\.navigate\(true\)"""),
             Regex("""requestFocus"""),
             Regex("""setSelectedContent\([^,()]*\)"""),
