@@ -37,8 +37,6 @@ internal class LumoOnboarding(
         }
     }
 
-    fun submitCode(code: String) = signIn.submitCode(code)
-
     private fun install(methodId: String) {
         val method = LumoInstall.method(methodId) ?: return
         val launched = TerminalLauncher.isAvailable() &&
@@ -77,19 +75,20 @@ internal class LumoOnboarding(
     private fun finish(proton: Boolean) {
         signIn.cancel()
         if (proton) settings.setProviderApiKey(Provider.LUMO, "")
-        LumoAuth.invalidate()
         authState("idle", null, null)
         session.lifecycle.dismissLoginCard()
         session.restart()
     }
 
-    fun signOut(done: () -> Unit) {
+    fun signOut(done: (revoked: Boolean) -> Unit) {
+        signIn.cancel()
         session.stop()
         ApplicationManager.getApplication().executeOnPooledThread {
-            LumoBinaryLocator.locate(settings.lumoPath)?.let { LumoAuth.signOut(it, settings.resolveEnv()) }
+            val env = System.getenv() + settings.resolveEnv()
+            val revoked = LumoAuth().signOut(LumoBinaryLocator.locate(settings.lumoPath), env)
             settings.setProviderApiKey(Provider.LUMO, "")
             ApplicationManager.getApplication().invokeLater {
-                done()
+                done(revoked)
                 session.start()
             }
         }

@@ -73,9 +73,7 @@ internal class OnboardingController(
 
             is Msg.UseApiKey -> useApiKey(m.key)
 
-            is Msg.SubmitLoginCode -> if (onLumo()) {
-                lumo.submitCode(m.code)
-            } else {
+            is Msg.SubmitLoginCode -> {
                 pushAuthState("verifying")
                 session.login.submitCode(m.code)
             }
@@ -88,7 +86,7 @@ internal class OnboardingController(
 
             Msg.DismissAuth -> session.lifecycle.dismissLoginCard()
 
-            Msg.Logout -> if (onLumo()) lumo.signOut { notifyInfo("Signed out of Lumo Code", LUMO_SIGNED_OUT) } else logout()
+            Msg.Logout -> if (onLumo()) lumo.signOut(::lumoSignedOut) else logout()
 
             is Msg.InstallLumo, is Msg.SetLumoPath, Msg.LoginLumo, is Msg.UseLumoKey -> {
                 if (m is Msg.InstallLumo) installLaunched = true
@@ -138,8 +136,8 @@ internal class OnboardingController(
     }
 
     private fun pushBootError(message: String) {
-        val call = if (onLumo()) "window.cc.lumoBootError && window.cc.lumoBootError(" else "window.cc.bootPathError && window.cc.bootPathError("
-        exec(call + JcefBridge.jsString(message) + ")")
+        val callback = if (onLumo()) "window.cc.lumoBootError" else "window.cc.bootPathError"
+        exec("$callback && $callback(${JcefBridge.jsString(message)})")
     }
 
     private fun onLumo(): Boolean = ClaudeSettings.getInstance(project).provider.usesLumo
@@ -201,6 +199,9 @@ internal class OnboardingController(
         }
     }
 
+    private fun lumoSignedOut(revoked: Boolean) =
+        notifyInfo("Signed out of Lumo Code", if (revoked) LUMO_SIGNED_OUT else LUMO_NOT_REVOKED)
+
     private fun notifyInfo(title: String, message: String) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup("Claude Code")
@@ -211,6 +212,8 @@ internal class OnboardingController(
     private companion object {
         const val BOOT_WATCH_MS = 3_000
         const val LUMO_SIGNED_OUT = "The Proton session and the stored Lumo key were removed."
+        const val LUMO_NOT_REVOKED = "The stored sign-in was removed from the IDE, but Proton did not confirm that it " +
+            "was revoked. Check the sessions and keys of your Proton account."
     }
 }
 

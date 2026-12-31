@@ -2,125 +2,138 @@ package dev.lain.claudejb.controller.commands
 
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
-import dev.lain.claudejb.controller.process.TerminalLauncher
 import dev.lain.claudejb.controller.process.auth.ClaudeLoginFlow
 import dev.lain.claudejb.controller.process.auth.LoginOutputParser
 import dev.lain.claudejb.controller.process.lumo.LumoAuth
+import dev.lain.claudejb.controller.process.lumo.LumoVault
+import dev.lain.claudejb.controller.process.lumo.LumoVault.Harvest
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.env.resolveEnv
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import javax.swing.Timer
 
 internal class LumoSignIn(
-    private val project: Project,
+    private val environment: () -> Map<String, String>,
     private val state: (step: String, url: String?, message: String?) -> Unit,
     private val signedIn: () -> Unit,
+    private val spawn: (List<String>, Map<String, String>, String?) -> Process = ClaudeLoginFlow::spawnPty,
+    private val auth: LumoAuth = LumoAuth(),
 ) {
+
+    constructor(project: Project, state: (String, String?, String?) -> Unit, signedIn: () -> Unit) :
+        this({ System.getenv() + ClaudeSettings.getInstance(project).resolveEnv() }, state, signedIn)
 
     private val attempt = AtomicInteger()
 
-    private val probing = AtomicBoolean(false)
-
-    @Volatile private var flow: ClaudeLoginFlow? = null
-
-    private var watch: Timer? = null
-
-    private var deadline = 0L
+    private var current: Attempt? = null
 
     fun start(binary: File) {
         cancel()
         val gen = attempt.get()
         state("waiting", null, null)
-        ApplicationManager.getApplication().executeOnPooledThread {
-            val next = ClaudeLoginFlow(
-                binary.absolutePath,
-                project.basePath,
-                System.getenv() + env(),
-                args = LOGIN_ARGS,
-                findUrl = LoginOutputParser::extractAnyUrl,
-            )
-            val started = next.start(listener(binary, gen))
+        pooled {
+            val next = runCatching { Attempt(binary, gen) }.getOrNull()
+            val started = next?.start() == true
             ui {
                 when {
-                    gen != attempt.get() -> next.cancel()
-                    started -> flow = next
-                    else -> terminal(binary, gen)
+                    gen != attempt.get() -> next?.abandon()
+
+                    started -> current = next
+
+                    else -> {
+                        next?.abandon()
+                        state("error", null, NOT_STARTED)
+                    }
                 }
             }
         }
     }
 
-    fun submitCode(code: String) {
-        flow?.submitCode(code)
-    }
-
     fun cancel() {
         attempt.incrementAndGet()
-        flow?.cancel()
-        flow = null
-        watch?.stop()
-        watch = null
+        current?.abandon()
+        current = null
     }
 
-    private fun listener(binary: File, gen: Int) = object : ClaudeLoginFlow.Listener {
-        override fun onAuthUrl(url: String) = ui { if (gen == attempt.get()) state("url", url, null) }
+    private inner class Attempt(private val binary: File, private val gen: Int) : ClaudeLoginFlow.Listener {
 
-        override fun onCodeRequested() = ui { if (gen == attempt.get()) state("code", null, null) }
+        private val home = LumoVault.privateHome()
+
+        private val env = LumoVault.isolated(environment(), home)
+
+        @Volatile private var process: Process? = null
+
+        private val flow = ClaudeLoginFlow(
+            binary.absolutePath,
+            home.absolutePath,
+            env,
+            args = LOGIN_ARGS,
+            spawn = { command, vars, cwd -> spawn(command, vars, cwd).also { process = it } },
+            findUrl = ::loginUrl,
+        )
+
+        fun start(): Boolean = flow.start(this)
+
+        fun abandon() {
+            flow.cancel()
+            pooled {
+                process?.let { if (!it.waitFor(EXIT_GRACE_S, TimeUnit.SECONDS)) it.destroyForcibly() }
+                close()
+            }
+        }
+
+        override fun onAuthUrl(url: String) = tell { state("url", url, null) }
+
+        override fun onCodeRequested() = Unit
 
         override fun onResult(success: Boolean, message: String) {
-            if (gen == attempt.get()) verify(binary, gen, if (success) NOT_CONFIRMED else message)
-        }
-    }
-
-    private fun verify(binary: File, gen: Int, failure: String) {
-        val ok = LumoAuth.account(binary, env(), fresh = true).signedIn
-        ui {
-            if (gen != attempt.get()) return@ui
-            flow = null
-            if (ok) signedIn() else state("error", null, failure)
-        }
-    }
-
-    private fun terminal(binary: File, gen: Int) {
-        val opened = TerminalLauncher.isAvailable() &&
-            TerminalLauncher.openAndRunCommand(project, listOf(binary.absolutePath) + LOGIN_ARGS, "lumo auth login")
-        if (!opened) return state("error", null, NO_TERMINAL)
-        deadline = System.currentTimeMillis() + LOGIN_WINDOW_MS
-        watch = Timer(POLL_MS) { poll(binary, gen) }.apply {
-            isRepeats = true
-            start()
-        }
-    }
-
-    private fun poll(binary: File, gen: Int) {
-        if (System.currentTimeMillis() > deadline) {
-            cancel()
-            state("error", null, TIMED_OUT)
-            return
-        }
-        if (!probing.compareAndSet(false, true)) return
-        ApplicationManager.getApplication().executeOnPooledThread {
-            val ok = try {
-                LumoAuth.account(binary, env(), fresh = true).signedIn
-            } finally {
-                probing.set(false)
+            if (gen != attempt.get()) return
+            tell { state("saving", null, null) }
+            val outcome = LumoVault.harvest(home)
+            close()
+            tell {
+                current = null
+                when (outcome) {
+                    Harvest.TAKEN -> signedIn()
+                    Harvest.NO_KEY -> state("error", null, NO_KEY)
+                    Harvest.REFUSED -> state("error", null, NOT_STORED)
+                    Harvest.NOTHING -> state("error", null, if (success) NOT_CONFIRMED else message)
+                }
             }
-            if (ok) ui { if (gen == attempt.get()) signedIn() }
         }
+
+        private fun close() {
+            if (LumoVault.hasSession(home)) auth.abandon(binary, env)
+            LumoVault.discard(home)
+        }
+
+        private fun tell(task: () -> Unit) = ui { if (gen == attempt.get()) task() }
     }
 
-    private fun env(): Map<String, String> = ClaudeSettings.getInstance(project).resolveEnv()
+    private fun pooled(task: () -> Unit) {
+        ApplicationManager.getApplication().executeOnPooledThread(task)
+    }
 
     private fun ui(task: () -> Unit) = ApplicationManager.getApplication().invokeLater(task)
 
-    private companion object {
-        val LOGIN_ARGS = listOf("auth", "login")
-        const val POLL_MS = 3_000
-        const val LOGIN_WINDOW_MS = 5 * 60_000L
-        const val NOT_CONFIRMED = "Lumo did not confirm the sign-in. Try again."
-        const val NO_TERMINAL = "Could not start `lumo auth login`. Run it in a shell, then press Try again."
-        const val TIMED_OUT = "No Proton sign-in arrived. Finish it in the browser, or try again."
+    companion object {
+
+        internal val LOGIN_ARGS = listOf("login", "--no-browser")
+
+        private const val EXIT_GRACE_S = 5L
+
+        private const val NOT_STARTED = "Could not start `lumo login`. Check the Lumo Code path in Settings, then try again."
+
+        private const val NOT_CONFIRMED = "Lumo did not confirm the sign-in. Try again."
+
+        private const val NO_KEY = "Proton signed you in but issued no key for this machine. Use a Lumo API key instead."
+
+        private const val NOT_STORED =
+            "The IDE's password safe did not keep the sign-in, so it was discarded. Check the password safe, then try again."
+
+        private val COMPLETE_URL = Regex("https://[^\\s\"'<>]+(?=\\s)")
+
+        internal fun loginUrl(text: String): String? = COMPLETE_URL.find(LoginOutputParser.stripAnsi(text))?.value
     }
 }

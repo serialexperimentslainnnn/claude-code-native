@@ -1,6 +1,8 @@
 package dev.lain.claudejb.model.settings.env
 
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoBackend
+import dev.lain.claudejb.model.settings.LumoLogin
 import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.guard.sensitivePolicy
@@ -15,7 +17,7 @@ fun ClaudeSettings.parseEnv(): Map<String, String> =
         .filterKeys { it.isNotEmpty() }
 
 fun ClaudeSettings.resolveEnv(): Map<String, String> =
-    auditedScriptEnv() + parseEnv() + fakeFixtureEnv() + providerEnv() + checkpointEnv()
+    lumoLoginEnv() + auditedScriptEnv() + parseEnv() + fakeFixtureEnv() + providerEnv() + checkpointEnv()
 
 private fun ClaudeSettings.auditedScriptEnv(): Map<String, String> {
     val path = state.sourceScript.trim()
@@ -34,6 +36,11 @@ private fun ClaudeSettings.auditedScriptEnv(): Map<String, String> {
 
 private fun ClaudeSettings.providerEnv(): Map<String, String> =
     Provider.launchEnv(provider, getProviderApiKey(provider)) + lumoBackendEnv()
+
+private fun ClaudeSettings.lumoLoginEnv(): Map<String, String> {
+    if (!provider.usesLumo || LumoPrefs.backend != LumoBackend.LUMO) return emptyMap()
+    return Provider.launchEnv(provider, LumoLogin.apiKey())
+}
 
 private fun ClaudeSettings.lumoBackendEnv(): Map<String, String> {
     if (!provider.usesLumo) return emptyMap()

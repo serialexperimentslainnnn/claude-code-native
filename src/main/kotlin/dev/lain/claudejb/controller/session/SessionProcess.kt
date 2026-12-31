@@ -4,7 +4,6 @@ import dev.lain.claudejb.controller.mcp.AdmissionGrant
 import dev.lain.claudejb.controller.mcp.IdeMcpService
 import dev.lain.claudejb.controller.process.AgentProcess
 import dev.lain.claudejb.controller.process.ClaudeProcess
-import dev.lain.claudejb.controller.process.lumo.LumoAuth
 import dev.lain.claudejb.controller.process.lumo.LumoProcess
 import dev.lain.claudejb.model.protocol.ClaudeEvent
 import dev.lain.claudejb.model.protocol.acp.AcpBridge
@@ -14,6 +13,8 @@ import dev.lain.claudejb.model.session.launch.LumoLauncher
 import dev.lain.claudejb.model.session.launch.SessionLauncher
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoLogin
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.util.thisLogger
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -92,7 +93,8 @@ class SessionProcess(
         ended: (Int) -> Unit,
     ): AgentProcess {
         val cwd = workDir.absolutePath
-        val bridge = AcpBridge(LumoLauncher.acp(opts, cwd, resume, LumoAuth.cachedEmail()))
+        val account = LumoLogin.emailFor(env[Provider.LUMO_API_KEY])
+        val bridge = AcpBridge(LumoLauncher.acp(opts, cwd, resume, account))
         return LumoProcess(binary, workDir, LumoLauncher.args(opts, cwd), bridge, env, onEvent, ended)
     }
 

@@ -1,6 +1,7 @@
 package dev.lain.claudejb.controller.process
 
 import dev.lain.claudejb.controller.process.credentials.CredentialsVault
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -27,6 +28,7 @@ class NoFileDeletionContractTest {
             "CredentialsVault.kt",
             "LegacyProjectSettings.kt",
             "LegacySessionHistory.kt",
+            "LumoVault.kt",
             "SettingsStore.kt",
             "SharedPluginFiles.kt",
             "SocketHome.kt",
@@ -41,6 +43,26 @@ class NoFileDeletionContractTest {
         assertTrue(bad.isEmpty()) {
             "SocketHome.kt may only remove its own token file and the entries of the socket directory it " +
                 "created under the temp dir.\n" + bad.joinToString("\n") { "${home.name}:${it.first}: ${it.second}" }
+        }
+    }
+
+    @Test
+    fun `LumoVault only deletes the harvested login and the private home it created`() {
+        val vault = ktFiles().first { it.name == "LumoVault.kt" }
+        val allowed = setOf(
+            "check(file.delete())",
+            "home.listFiles().orEmpty().forEach { file -> file.delete() }",
+        )
+        val bad = hits(vault, single).filterNot { (_, line) -> line in allowed || line.startsWith("if (!home.delete())") }
+        assertTrue(bad.isEmpty()) {
+            "LumoVault.kt may only remove the two login files and its own temporary home.\n" +
+                bad.joinToString("\n") { "${vault.name}:${it.first}: ${it.second}" }
+        }
+        val wiped = hits(vault, listOf("wipe(")).map { it.second }.filterNot { it.startsWith("private fun ") }
+        assertEquals(listOf("wipe(File(home, CREDENTIALS))", "wipe(File(home, ACCOUNT))"), wiped)
+        val discard = vault.readText().substringAfter("fun discard(home: File) {").trimStart()
+        assertTrue(discard.startsWith("if (!home.name.startsWith(PRIVATE_HOME)) return")) {
+            "discard() empties a directory, so the first thing it does is refuse any that privateHome() did not create."
         }
     }
 

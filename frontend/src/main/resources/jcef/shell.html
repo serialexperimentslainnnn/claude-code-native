@@ -252,8 +252,8 @@
                   Sign in with Proton
                 </button>
                 <div class="auth-hint">
-                  Runs <code>lumo auth login</code> and opens your browser. This card finishes on its own once
-                  Proton confirms the sign-in.
+                  Runs <code>lumo login</code> and opens your browser. The session is kept in the IDE's
+                  password safe — never in a plain file.
                 </div>
                 <div class="auth-divider" aria-hidden="true">or</div>
                 <button
@@ -291,14 +291,12 @@
                     Copy link to your browser
                   </button>
                 </div>
-                <label class="auth-label" for="lumo-code" id="lumo-code-label"
-                  >Shown a code instead? Paste it here (optional)</label
-                >
-                <div class="auth-row">
-                  <input id="lumo-code" type="password" spellcheck="false" autocomplete="off" />
-                  <button id="lumo-code-use" type="button" class="btn">Submit</button>
-                </div>
                 <button id="lumo-auth-cancel" type="button" class="auth-quiet">Cancel</button>
+              </div>
+              <div class="lumo-step auth-step" data-step="saving" hidden>
+                <div class="auth-sub-wait">
+                  Saving the session in the password safe<span class="boot-dots" aria-hidden="true"></span>
+                </div>
               </div>
               <div class="lumo-step auth-step" data-step="error" hidden>
                 <div id="lumo-auth-error" class="auth-error" role="alert"></div>

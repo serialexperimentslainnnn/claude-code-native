@@ -81,7 +81,7 @@ class SessionLifecycle(
             try {
                 val settings = ClaudeSettings.getInstance(project)
                 val binary = gates.admit(settings) ?: return@executeOnPooledThread
-                when (if (settings.provider.usesLumo) LumoGate.credential(settings, binary) else auth.heldCredential(settings)) {
+                when (if (settings.provider.usesLumo) LumoGate.credential(settings) else auth.heldCredential(settings)) {
                     Credential.NONE -> edt { onLoginNeeded() }
                     Credential.UNKNOWN -> launchOnceProbed(launchGen, settings, binary, resume)
                     Credential.HELD -> launch(launchGen, settings, binary, resume)
@@ -121,7 +121,7 @@ class SessionLifecycle(
             if (isRunning() || starting) return
             if (gates.backoff.exited()) announceGaveUp()
             if (!gates.mayAutoStart()) return
-            autoStart(credentialed = credentialed(settings, binary))
+            autoStart(credentialed = credentialed(settings))
         } finally {
             gates.tickDone()
         }
@@ -162,8 +162,8 @@ class SessionLifecycle(
         return withSecrets + CredentialsVault.envOverlay(withSecrets.keys)
     }
 
-    private fun credentialed(settings: ClaudeSettings, binary: File): Boolean =
-        if (settings.provider.usesLumo) LumoGate.credential(settings, binary) == Credential.HELD else auth.hasCredential(settings)
+    private fun credentialed(settings: ClaudeSettings): Boolean =
+        if (settings.provider.usesLumo) LumoGate.credential(settings) == Credential.HELD else auth.hasCredential(settings)
 
     private fun launchOnceProbed(launchGen: Int, settings: ClaudeSettings, binary: File, resume: Boolean) {
         if (auth.hasCredential(settings)) launch(launchGen, settings, binary, resume) else edt { onLoginNeeded() }

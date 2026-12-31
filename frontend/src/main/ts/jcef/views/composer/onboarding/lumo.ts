@@ -38,18 +38,16 @@
   function step(name: string, message?: string, url?: string): void {
     const card = byId('lumo-auth-card');
     if (!card) return;
-    const requested = name;
-    if (name === 'url' || name === 'code') name = 'waiting';
+    const shown = name === 'url' ? 'waiting' : name;
     const steps = card.querySelectorAll<HTMLElement>('.lumo-step');
     for (let i = 0; i < steps.length; i++) {
-      steps[i].hidden = steps[i].getAttribute('data-step') !== name;
+      steps[i].hidden = steps[i].getAttribute('data-step') !== shown;
     }
-    if (name === 'idle') setUrl('');
-    if (requested === 'url' && url) setUrl(url);
-    if (requested === 'code') {
-      setText('lumo-code-label', 'Paste the code from the browser (or just finish there)');
-      const c = byId('lumo-code');
-      if (c) c.focus();
+    if (name === 'url' && url) {
+      setUrl(url);
+      CC.send({ type: 'open', url: url });
+    } else {
+      setUrl('');
     }
     if (name === 'error') setText('lumo-auth-error', message || 'Sign-in failed. Please try again.');
   }
@@ -168,14 +166,6 @@
       CC.send({ type: 'copy', text: authUrl });
       if (CC.flashCopied) CC.flashCopied(e.currentTarget as HTMLElement);
     });
-    const code = byId<HTMLInputElement>('lumo-code');
-    const useCode = function () {
-      const value = code ? code.value : '';
-      if (code) code.value = '';
-      if (value.trim()) CC.send({ type: 'submitLoginCode', code: value });
-    };
-    on('lumo-code-use', useCode);
-    onEnter(code, useCode);
     on('lumo-auth-cancel', function () {
       CC.send({ type: 'cancelLogin' });
       step('idle');

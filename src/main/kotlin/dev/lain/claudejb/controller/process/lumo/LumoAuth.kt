@@ -2,62 +2,51 @@ package dev.lain.claudejb.controller.process.lumo
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
+import dev.lain.claudejb.model.settings.LumoLogin
 import java.io.File
 import java.nio.charset.StandardCharsets
 
-object LumoAuth {
+internal class LumoAuth(private val logout: (File, Map<String, String>) -> Boolean = ::runLogout) {
 
-    data class Account(val signedIn: Boolean, val email: String)
+    fun signOut(binary: File?, env: Map<String, String>): Boolean {
+        val home = LumoVault.home(env)
+        home?.let(LumoVault::harvest)
+        val vaulted = LumoLogin.read()?.let { revoke(binary, env, it) } ?: true
+        val onDisk = home == null || !LumoVault.hasSession(home) || abandon(binary, LumoVault.accountOnly(env))
+        home?.let(LumoVault::forget)
+        LumoLogin.clear()
+        return vaulted && onDisk
+    }
 
-    private const val TTL_MS = 60_000L
+    fun abandon(binary: File?, env: Map<String, String>): Boolean = binary != null && logout(binary, env)
 
-    private const val TIMEOUT_MS = 15_000
-
-    private val EMAIL = Regex("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+")
-
-    private val SIGNED_OUT = listOf("not logged in", "not signed in", "no session", "logged out", "lumo login", "lumo auth login")
-
-    @Volatile
-    private var cached: Account? = null
-
-    @Volatile
-    private var checkedAt = 0L
-
-    fun account(binary: File, env: Map<String, String>, fresh: Boolean = false): Account {
-        val now = System.currentTimeMillis()
-        if (!fresh) cached?.takeIf { now - checkedAt < TTL_MS }?.let { return it }
-        return whoami(binary, env).also {
-            cached = it
-            checkedAt = now
+    private fun revoke(binary: File?, env: Map<String, String>, login: LumoLogin.Files): Boolean {
+        val home = LumoVault.privateHome()
+        return try {
+            runCatching { LumoVault.plant(home, login) }.isSuccess && abandon(binary, LumoVault.isolated(env, home))
+        } finally {
+            LumoVault.discard(home)
         }
     }
 
-    fun cachedEmail(): String = cached?.email.orEmpty()
+    companion object {
 
-    fun invalidate() {
-        checkedAt = 0
+        private const val TIMEOUT_MS = 15_000
+
+        private val UNCONFIRMED = listOf("couldn't", "couldn’t", "not signed in")
+
+        internal fun confirmed(exitCode: Int, output: String): Boolean {
+            val text = output.lowercase()
+            return exitCode == 0 && UNCONFIRMED.none { it in text }
+        }
+
+        private fun runLogout(binary: File, env: Map<String, String>): Boolean = runCatching {
+            val cmd = GeneralCommandLine(binary.absolutePath, "logout")
+                .withCharset(StandardCharsets.UTF_8)
+                .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.NONE)
+                .withEnvironment(env)
+            val output = CapturingProcessHandler(cmd).runProcess(TIMEOUT_MS)
+            !output.isTimeout && confirmed(output.exitCode, output.stdout + output.stderr)
+        }.getOrDefault(false)
     }
-
-    fun signOut(binary: File, env: Map<String, String>): Boolean {
-        val ok = run(binary, env, "logout")?.exitCode == 0
-        cached = Account(signedIn = false, email = "")
-        checkedAt = 0
-        return ok
-    }
-
-    private fun whoami(binary: File, env: Map<String, String>): Account {
-        val output = run(binary, env, "whoami") ?: return Account(signedIn = false, email = "")
-        val text = output.stdout + output.stderr
-        val lower = text.lowercase()
-        val signedIn = !output.isTimeout && output.exitCode == 0 && SIGNED_OUT.none { it in lower }
-        return Account(signedIn, if (signedIn) EMAIL.find(text)?.value.orEmpty() else "")
-    }
-
-    private fun run(binary: File, env: Map<String, String>, command: String) = runCatching {
-        val cmd = GeneralCommandLine(binary.absolutePath, command)
-            .withCharset(StandardCharsets.UTF_8)
-            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
-            .withEnvironment(env)
-        CapturingProcessHandler(cmd).runProcess(TIMEOUT_MS)
-    }.getOrNull()
 }

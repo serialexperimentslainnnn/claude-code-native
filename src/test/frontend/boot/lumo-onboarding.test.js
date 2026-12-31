@@ -74,19 +74,28 @@ describe('lumo onboarding screens', () => {
     expect(el('lumo-auth-error').textContent).toBe('No Proton sign-in arrived.');
   });
 
-  it('offers the sign-in link and an optional code like the claude card', () => {
+  it('opens the sign-in link by itself and keeps it at hand', () => {
     win.cc.state({ agent: 'lumo', starting: false, running: false, needsLogin: true });
     el('lumo-auth-proton').click();
     expect(el('lumo-url-open').disabled).toBe(true);
     win.cc.lumoAuthState({ step: 'url', url: 'https://account.proton.me/lumo/auth?x=1' });
+    const opened = () =>
+      sent.filter((m) => m.type === 'open' && m.url === 'https://account.proton.me/lumo/auth?x=1').length;
+    expect(opened()).toBe(1);
     expect(el('lumo-url-open').disabled).toBe(false);
     el('lumo-url-open').click();
-    expect(sent).toContainEqual({ type: 'open', url: 'https://account.proton.me/lumo/auth?x=1' });
-    win.cc.lumoAuthState({ step: 'code' });
-    el('lumo-code').value = 'ABC-123';
-    el('lumo-code-use').click();
-    expect(sent).toContainEqual({ type: 'submitLoginCode', code: 'ABC-123' });
-    expect(el('lumo-code').value).toBe('');
+    expect(opened()).toBe(2);
+    expect(el('lumo-code')).toBeNull();
+  });
+
+  it('says when the session is going into the password safe and drops the spent link', () => {
+    win.cc.state({ agent: 'lumo', starting: false, running: false, needsLogin: true });
+    win.cc.lumoAuthState({ step: 'url', url: 'https://account.proton.me/lumo/auth?x=1' });
+    win.cc.lumoAuthState({ step: 'saving' });
+    const saving = el('lumo-auth-card').querySelector('[data-step="saving"]');
+    expect(saving.hidden).toBe(false);
+    expect(saving.textContent).toContain('password safe');
+    expect(el('lumo-url-open').disabled).toBe(true);
   });
 
   it('hands an api key over and clears the field', () => {
