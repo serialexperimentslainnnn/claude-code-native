@@ -69,18 +69,31 @@ class SessionLiveSettings(
             notifyConfigureProviderKey(target)
             return
         }
-        val wasRunning = session.isRunning()
         val sameAgent = settings.provider.usesLumo == target.usesLumo
         settings.update { it.provider = target.id }
         session.lifecycle.cachedEnv = null
+        val next = session.launch.on(settings)
+        if (!sameAgent) return switchAgent(next.copy(model = LaunchOptions.from(settings).model))
+        session.launch = next
         fireState()
-        if (wasRunning) {
-            session.systemNotice("Provider → ${target.label} — restarting session.")
-            session.restart(resume = sameAgent)
-        } else if (!sameAgent) {
-            session.lifecycle.dismissLoginCard()
+        if (session.isRunning()) {
+            session.systemNotice(restarting(target))
+            session.restart(resume = true)
         }
     }
+
+    private fun switchAgent(next: LaunchOptions) {
+        val live = session.isRunning() || session.lifecycle.isStarting()
+        if (live) session.stop()
+        session.forgetAgent()
+        session.launch = next.copy(sessionId = null, fork = false)
+        fireState()
+        if (!live) return
+        session.systemNotice(restarting(Provider.fromId(next.provider)))
+        session.start(resume = false)
+    }
+
+    private fun restarting(target: Provider) = "Provider → ${target.label} — restarting session."
 
     private fun notifyConfigureProviderKey(target: Provider) {
         NotificationGroupManager.getInstance()
@@ -114,6 +127,7 @@ class SessionLiveSettings(
 
     fun adopt(next: LaunchOptions) {
         val before = session.launch
+        if (before.agentDiffers(next)) return switchAgent(next)
         val relaunch = before.relaunchDiffers(next)
         val thinkingChanged = before.thinkingTokens != next.thinkingTokens
         if (resolve(before.model) != resolve(next.model)) changeModel(next.model, persist = false)

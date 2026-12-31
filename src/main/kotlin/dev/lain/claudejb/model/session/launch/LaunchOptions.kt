@@ -1,6 +1,8 @@
 package dev.lain.claudejb.model.session.launch
 
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoPrefs
+import dev.lain.claudejb.model.settings.Provider
 
 data class LaunchOptions(
     val model: String? = null,
@@ -23,7 +25,17 @@ data class LaunchOptions(
     val strictMcpConfig: Boolean = false,
     val sessionId: String? = null,
     val fork: Boolean = false,
+    val provider: String = "",
+    val lumoBackend: String = "",
 ) {
+
+    fun on(settings: ClaudeSettings): LaunchOptions = copy(
+        provider = settings.provider.id,
+        lumoBackend = if (settings.provider.usesLumo) LumoPrefs.backend.id else "",
+    )
+
+    fun agentDiffers(other: LaunchOptions): Boolean =
+        provider.isNotEmpty() && Provider.fromId(provider).usesLumo != Provider.fromId(other.provider).usesLumo
 
     fun relaunchDiffers(other: LaunchOptions): Boolean = argvOnly() != other.argvOnly()
 
@@ -40,10 +52,15 @@ data class LaunchOptions(
 
     companion object {
 
+        private const val LUMO_MODELS = "lumo"
+
+        private fun modelFor(settings: ClaudeSettings): String? = settings.state.model
+            .takeIf { it.isNotBlank() && (settings.provider.usesLumo || !it.startsWith(LUMO_MODELS)) }
+
         fun from(settings: ClaudeSettings): LaunchOptions {
             val s = settings.state
             return LaunchOptions(
-                model = s.model.ifBlank { null },
+                model = modelFor(settings),
                 effort = s.effort.ifBlank { null },
                 permissionMode = s.permissionMode.ifBlank { "default" },
                 thinkingTokens = s.thinkingTokens.takeIf { it > 0 },
@@ -60,7 +77,7 @@ data class LaunchOptions(
                 addDirs = settings.addDirs,
                 betas = settings.betas,
                 strictMcpConfig = settings.strictMcpConfig,
-            )
+            ).on(settings)
         }
     }
 }

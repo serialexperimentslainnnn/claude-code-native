@@ -30,6 +30,18 @@ class LaunchOptionsTest {
     }
 
     @Test
+    fun `the provider and the backend lumo answers through differ, and only Lumo against Claude is another agent`() {
+        val claude = base.copy(provider = "anthropic")
+        val lumo = base.copy(provider = "lumo", lumoBackend = "lumo")
+        assertTrue(claude.relaunchDiffers(claude.copy(provider = "deepseek")))
+        assertTrue(lumo.relaunchDiffers(lumo.copy(lumoBackend = "ollama")))
+        assertTrue(claude.agentDiffers(lumo))
+        assertTrue(lumo.agentDiffers(claude))
+        assertFalse(claude.agentDiffers(claude.copy(provider = "deepseek")))
+        assertFalse(base.agentDiffers(lumo))
+    }
+
+    @Test
     fun `a change the binary takes live, one the plugin's broker takes live, and the session identity are not a relaunch`() {
         assertFalse(base.relaunchDiffers(base.copy(model = "opus", permissionMode = "plan", effort = "high", thinkingTokens = 8)))
         assertFalse(base.relaunchDiffers(base.copy(allowedTools = "Bash,Read", disallowedTools = "WebFetch")))

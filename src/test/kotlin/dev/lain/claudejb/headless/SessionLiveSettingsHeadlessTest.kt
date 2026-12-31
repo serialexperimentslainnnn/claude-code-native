@@ -3,8 +3,11 @@ package dev.lain.claudejb.headless
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import dev.lain.claudejb.controller.session.ClaudeSession
+import dev.lain.claudejb.model.protocol.models.ContextUsage
+import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.session.launch.LaunchOptions
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.SecretStore
 
 class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
@@ -22,6 +25,7 @@ class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
+            settings.replaceState(ClaudeSettings.State())
             SecretStore.storeOverride = null
         } finally {
             super.tearDown()
@@ -43,6 +47,58 @@ class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
 
         session.settings.changeThinkingTokens(1)
         assertEquals(1, settings.state.thinkingTokens)
+    }
+
+    private fun onClaudeWithAHistory() {
+        settings.update {
+            it.provider = Provider.ANTHROPIC.id
+            it.model = ""
+        }
+        session.settings.adopt(LaunchOptions.from(settings))
+        session.sessionId = "claude-1"
+        session.lifecycle.needsLogin = true
+        session.signals.lastContextUsage = ContextUsage(totalTokens = 10, maxTokens = 100, percentage = 10.0)
+        session.signals.rateLimits = mapOf("five_hour" to RateLimitInfo(utilization = 0.5))
+        session.tokens.onLiveUsage(1, 0, 0, 5)
+    }
+
+    private fun assertNothingOfClaudeIsLeft() {
+        assertEquals(Provider.LUMO.id, session.launch.provider)
+        assertNull("a Claude conversation cannot be resumed by lumo", session.sessionId)
+        assertFalse(session.lifecycle.needsLogin)
+        assertNull(session.signals.lastContextUsage)
+        assertTrue(session.signals.rateLimits.isEmpty())
+        assertEquals(0, session.tokens.totalTokens())
+    }
+
+    fun `test Lumo chosen in Settings takes over an open chat`() {
+        onClaudeWithAHistory()
+        settings.update { it.provider = Provider.LUMO.id }
+        session.settings.adopt(LaunchOptions.from(settings))
+        assertNothingOfClaudeIsLeft()
+    }
+
+    fun `test Lumo chosen in the chat takes over the same way`() {
+        onClaudeWithAHistory()
+        session.settings.changeProvider(Provider.LUMO)
+        assertNothingOfClaudeIsLeft()
+    }
+
+    fun `test the first settings a restored chat adopts keep its conversation`() {
+        session.sessionId = "lumo-1"
+        settings.update { it.provider = Provider.LUMO.id }
+        session.settings.adopt(LaunchOptions.from(settings))
+        assertEquals("lumo-1", session.sessionId)
+    }
+
+    fun `test a Lumo model is never handed to Claude`() {
+        settings.update {
+            it.provider = Provider.LUMO.id
+            it.model = "lumo-max"
+        }
+        assertEquals("lumo-max", LaunchOptions.from(settings).model)
+        settings.update { it.provider = Provider.ANTHROPIC.id }
+        assertNull(LaunchOptions.from(settings).model)
     }
 
     fun `test adopting the stored settings changes the session and leaves the store as it was`() {

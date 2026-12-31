@@ -178,6 +178,14 @@ class ClaudeSession(
 
     fun stop() = lifecycle.stop()
 
+    internal fun forgetAgent() {
+        sessionId = null
+        signals.reset()
+        tokens.reset()
+        catalog.reset()
+        lifecycle.dismissLoginCard()
+    }
+
     fun send(text: String) = send(text, emptyList())
 
     fun send(text: String, attachments: List<Attachment>) {

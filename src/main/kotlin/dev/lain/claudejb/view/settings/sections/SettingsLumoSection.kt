@@ -37,19 +37,22 @@ internal class SettingsLumoSection(private val settings: ClaudeSettings) : Setti
     override fun validate() {
         val backend = selected()
         if (!backend.needsKey) return
-        val key = String(keyField.password).trim()
-        if (key.isEmpty()) {
-            throw ConfigurationException(
-                "${backend.label} needs its own API key before Lumo Code can use it. Enter the key, or keep the Lumo backend.",
-            )
-        }
-        if (backend.expectsAnthropicKey && !Provider.looksLikeAnthropicKey(key)) {
-            throw ConfigurationException("An Anthropic key starts with sk-ant-… — paste the key Anthropic issued.")
-        }
-        if (!backend.expectsAnthropicKey && Provider.looksLikeAnthropicKey(key)) {
-            throw ConfigurationException(
-                "That looks like an Anthropic key (sk-ant-…). ${backend.label} needs a ${backend.label}-issued key.",
-            )
+        keyRefusal(backend, String(keyField.password).trim())?.let { throw ConfigurationException(it) }
+    }
+
+    private fun keyRefusal(backend: LumoBackend, key: String): String? {
+        val anthropicKey = Provider.looksLikeAnthropicKey(key)
+        return when {
+            key.isEmpty() ->
+                "${backend.label} needs its own API key before Lumo Code can use it. Enter the key, or keep the Lumo backend."
+
+            backend.expectsAnthropicKey && !anthropicKey ->
+                "An Anthropic key starts with sk-ant-… — paste the key Anthropic issued."
+
+            !backend.expectsAnthropicKey && anthropicKey ->
+                "That looks like an Anthropic key (sk-ant-…). ${backend.label} needs a ${backend.label}-issued key."
+
+            else -> null
         }
     }
 
@@ -80,6 +83,6 @@ internal class SettingsLumoSection(private val settings: ClaudeSettings) : Setti
             "<b>Lumo (Proton)</b> answers through your Proton sign-in or the Lumo API key above. Any other backend makes " +
                 "<code>lumo</code> call that provider directly with a key you bring, passed as <code>LUMO_PROVIDER</code> " +
                 "plus the provider's own variable; Ollama and LM Studio run locally and need none. Keys live in the IDE " +
-                "password safe and reach only the <code>lumo</code> process. Takes effect when the chat restarts."
+                "password safe and reach only the <code>lumo</code> process. Changing the backend restarts the open chats."
     }
 }

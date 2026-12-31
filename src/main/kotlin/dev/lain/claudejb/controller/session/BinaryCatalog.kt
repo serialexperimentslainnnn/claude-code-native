@@ -41,6 +41,16 @@ class BinaryCatalog(
 
     @Volatile var binaryVersion: String? = null
 
+    internal fun reset() {
+        commands = emptyList()
+        models = emptyList()
+        agents = emptyList()
+        availableOutputStyles = emptyList()
+        account = AccountInfo()
+        binaryVersion = null
+        fireMetadata()
+    }
+
     fun preferredDefaultModel(): String = LaunchDefaults.preferredDefault(models)
 
     fun request() {
