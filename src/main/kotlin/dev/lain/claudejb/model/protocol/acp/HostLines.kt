@@ -135,7 +135,7 @@ object HostLines {
             put("request_id", requestId)
             putJsonObject("request") {
                 put("subtype", "can_use_tool")
-                put("tool_name", tool.name)
+                put("tool_name", tool.grantName)
                 put("input", tool.input)
                 title?.let { put("title", it) }
                 put("tool_use_id", toolUseId)

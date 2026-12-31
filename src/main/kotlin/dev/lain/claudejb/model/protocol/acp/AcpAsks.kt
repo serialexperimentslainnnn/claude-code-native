@@ -19,7 +19,7 @@ class AcpAsks(private val turn: AcpTurn) {
         val toolCall = params["toolCall"] as? JsonObject ?: JsonObject(emptyMap())
         val hostId = "acp_${++issued}"
         val toolUseId = turn.announce(toolCall, out.host) ?: hostId
-        val mapped = turn.mapped(toolUseId)
+        val mapped = turn.mapped(toolUseId, unannounced = toolCall)
         open[hostId] = Ask(agentId, params["options"] as? JsonArray ?: JsonArray(emptyList()), mapped.input)
         out.host += HostLines.canUseTool(hostId, mapped, toolCall.str("title"), toolUseId)
     }
@@ -29,9 +29,12 @@ class AcpAsks(private val turn: AcpTurn) {
         val payload = response["response"] as? JsonObject
         val behavior = payload?.str("behavior")?.takeIf { response.str("subtype") == "success" }
         val option = when {
-            behavior == "allow" && unchanged(payload["updatedInput"], ask.input) -> option(ask.options, "allow")
+            behavior == "allow" && unchanged(payload["updatedInput"], ask.input) ->
+                option(ask.options, "allow_once")
+
             behavior == "cancelled" -> null
-            else -> option(ask.options, "reject")
+
+            else -> option(ask.options, "reject_once") ?: option(ask.options, "reject_always")
         }
         out.agent += AcpWire.result(ask.agentId, option?.let(AcpWire::selected) ?: AcpWire.cancelled())
         return (payload?.get("interrupt") as? JsonPrimitive)?.booleanOrNull == true
@@ -48,10 +51,6 @@ class AcpAsks(private val turn: AcpTurn) {
     private fun unchanged(updated: JsonElement?, sent: JsonObject): Boolean =
         updated == null || updated is JsonNull || updated == sent
 
-    private fun option(options: JsonArray, verdict: String): String? {
-        val all = options.filterIsInstance<JsonObject>()
-        val pick = all.firstOrNull { it.str("kind") == "${verdict}_once" }
-            ?: all.firstOrNull { it.str("kind")?.startsWith(verdict) == true }
-        return pick?.str("optionId")
-    }
+    private fun option(options: JsonArray, kind: String): String? =
+        options.filterIsInstance<JsonObject>().firstOrNull { it.str("kind") == kind }?.str("optionId")
 }

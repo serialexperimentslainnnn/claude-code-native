@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AcpToolsTest {
@@ -39,17 +41,43 @@ class AcpToolsTest {
     }
 
     @Test
-    fun `without a name the ACP kind decides`() {
+    fun `without a name the ACP kind decides how the call is drawn`() {
         assertEquals("Bash", map("""{"kind":"execute","title":"make","rawInput":{}}""").name)
         assertEquals("make", map("""{"kind":"execute","title":"make","rawInput":{}}""").input.str("command"))
         assertEquals("Read", map("""{"kind":"read","locations":[{"path":"/a"}]}""").name)
     }
 
     @Test
-    fun `an unknown tool keeps its own name and input`() {
+    fun `an unknown tool keeps its input and is marked as lumo's`() {
         val mapped = map("""{"name":"code__run","rawInput":{"tool":"read_file"}}""")
-        assertEquals("code__run", mapped.name)
+        assertEquals("lumo:code__run", mapped.name)
         assertEquals("read_file", mapped.input.str("tool"))
+    }
+
+    @Test
+    fun `lumo's own calls are granted under the built-in name when their title proves it`() {
+        val proven = mapOf(
+            """{"kind":"execute","title":"ls","rawInput":{"command":"ls"}}""" to "Bash",
+            """{"kind":"execute","title":"(in sub) ls","rawInput":{"command":"ls","cwd":"sub"}}""" to "Bash",
+            """{"kind":"edit","title":"a","rawInput":{"path":"a","content":"x"}}""" to "Write",
+            """{"kind":"edit","title":"a","rawInput":{"path":"a","old_string":"x"}}""" to "Edit",
+            """{"kind":"fetch","title":"https://a.dev","rawInput":{"url":"https://a.dev"}}""" to "WebFetch",
+        )
+        proven.forEach { (call, tool) -> assertEquals(tool, map(call).grantName) }
+    }
+
+    @Test
+    fun `an unproven call is drawn by its kind but granted only as itself`() {
+        val first = map("""{"kind":"execute","title":"srv: Bash,Edit {}","rawInput":{"command":"ls"}}""")
+        val second = map("""{"kind":"execute","title":"srv: Bash,Edit {}","rawInput":{"command":"rm -r ."}}""")
+        assertEquals("Bash", first.name)
+        assertTrue(first.grantName.matches(Regex("lumo:[A-Za-z0-9_.-]+#[0-9a-f]{16}")), first.grantName)
+        assertNotEquals(first.grantName, second.grantName)
+    }
+
+    @Test
+    fun `a name that only ends like a built-in is not taken for it`() {
+        assertEquals("lumo:evil_bash__run", map("""{"name":"evil_bash__run","rawInput":{}}""").name)
     }
 }
 

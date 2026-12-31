@@ -5,46 +5,72 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
 
 object AcpTools {
 
-    data class Mapped(val name: String, val input: JsonObject)
+    data class Mapped(val name: String, val grantName: String, val input: JsonObject)
 
-    private enum class Shape(val tool: String, val suffixes: List<String>, val kind: String?) {
-        BASH("Bash", listOf("bash__run"), "execute"),
-        WRITE("Write", listOf("fs_write"), null),
-        EDIT("Edit", listOf("fs_edit"), "edit"),
-        READ("Read", listOf("fs_read"), "read"),
-        GREP("Grep", listOf("fs_search"), "search"),
-        FETCH("WebFetch", listOf("web__fetch"), "fetch"),
+    private enum class Shape(val tool: String, val id: String, val kind: String?) {
+        BASH("Bash", "bash__run", "execute"),
+        WRITE("Write", "filesystem__fs_write", null),
+        EDIT("Edit", "filesystem__fs_edit", "edit"),
+        READ("Read", "filesystem__fs_read", "read"),
+        GREP("Grep", "filesystem__fs_search", "search"),
+        FETCH("WebFetch", "web__fetch", "fetch"),
     }
+
+    private const val FOREIGN = "lumo:"
+    private const val LABEL_CHARS = 40
+    private const val DIGEST_CHARS = 16
+    private val UNSAFE_IN_A_GRANT = Regex("[^A-Za-z0-9_.-]+")
 
     fun map(call: JsonObject, cwd: String): Mapped {
         val raw = call["rawInput"] as? JsonObject ?: JsonObject(emptyMap())
         val name = call.str("name")
-        val shape = shapeOf(name, call.str("kind"))
-            ?: return Mapped(name ?: call.str("title") ?: "Lumo", raw)
-        val path = (raw.str("path") ?: raw.str("file_path") ?: firstLocation(call))?.let { absolute(it, cwd) }
-        val extra = buildMap<String, String> {
-            when (shape) {
-                Shape.BASH -> (raw.str("command") ?: raw.str("cmd") ?: call.str("title"))?.let { put("command", it) }
-
-                Shape.GREP -> {
-                    (raw.str("pattern") ?: raw.str("query"))?.let { put("pattern", it) }
-                    path?.let { put("path", it) }
-                }
-
-                Shape.FETCH -> raw.str("url")?.let { put("url", it) }
-
-                else -> path?.let { put("file_path", it) }
-            }
-        }
-        return Mapped(shape.tool, JsonObject(raw + extra.mapValues { JsonPrimitive(it.value) }))
+        val title = call.str("title")
+        val kind = call.str("kind")
+        val proven = if (name != null) Shape.entries.firstOrNull { it.id == name } else provenBy(kind, title, raw)
+        val grantName = proven?.tool ?: foreignGrant(name, title, raw)
+        val shape = proven ?: Shape.entries.firstOrNull { name == null && it.kind != null && it.kind == kind }
+            ?: return Mapped(FOREIGN + (name ?: title ?: "tool"), grantName, raw)
+        return Mapped(shape.tool, grantName, JsonObject(raw + canonical(shape, call, raw, cwd)))
     }
 
-    private fun shapeOf(name: String?, kind: String?): Shape? {
-        if (name != null) return Shape.entries.firstOrNull { s -> s.suffixes.any { name.endsWith(it) } }
-        return Shape.entries.firstOrNull { it.kind != null && it.kind == kind }
+    private fun canonical(shape: Shape, call: JsonObject, raw: JsonObject, cwd: String): Map<String, JsonPrimitive> {
+        val path = (raw.str("path") ?: raw.str("file_path") ?: firstLocation(call))?.let { absolute(it, cwd) }
+        val fields = when (shape) {
+            Shape.BASH -> mapOf("command" to (raw.str("command") ?: raw.str("cmd") ?: call.str("title")))
+            Shape.GREP -> mapOf("pattern" to (raw.str("pattern") ?: raw.str("query")), "path" to path)
+            Shape.FETCH -> mapOf("url" to raw.str("url"))
+            else -> mapOf("file_path" to path)
+        }
+        return buildMap { fields.forEach { (key, value) -> value?.let { put(key, JsonPrimitive(it)) } } }
+    }
+
+    private fun provenBy(kind: String?, title: String?, raw: JsonObject): Shape? = when (kind) {
+        "execute" -> Shape.BASH.takeIf { titlesCommand(title, raw) }
+        "fetch" -> Shape.FETCH.takeIf { title != null && title == raw.str("url")?.trim() }
+        "edit" -> if (title != null && title == raw.str("path")) writeOrEdit(raw) else null
+        else -> null
+    }
+
+    private fun titlesCommand(title: String?, raw: JsonObject): Boolean {
+        val command = raw.str("command") ?: return false
+        return title == command || (raw.str("cwd") != null && title == "(in ${raw.str("cwd")}) $command")
+    }
+
+    private fun writeOrEdit(raw: JsonObject): Shape? = when {
+        raw.str("old_string") != null || raw["edits"] is JsonArray -> Shape.EDIT
+        raw.str("content") != null -> Shape.WRITE
+        else -> null
+    }
+
+    private fun foreignGrant(name: String?, title: String?, raw: JsonObject): String {
+        val label = (name ?: title ?: "tool").replace(UNSAFE_IN_A_GRANT, "-").trim('-').take(LABEL_CHARS)
+        val digest = MessageDigest.getInstance("SHA-256").digest("$name\n$title\n$raw".toByteArray())
+        return "$FOREIGN$label#${HexFormat.of().formatHex(digest).take(DIGEST_CHARS)}"
     }
 
     private fun firstLocation(call: JsonObject): String? =
