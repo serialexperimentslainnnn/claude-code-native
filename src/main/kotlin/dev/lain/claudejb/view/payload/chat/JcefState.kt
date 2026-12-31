@@ -56,9 +56,9 @@ object JcefState {
             put("resuming", session.lifecycle.isStarting() && session.sessionId != null)
             put("binaryMissing", session.lifecycle.binaryMissing)
             put("needsLogin", session.lifecycle.needsLogin)
-            put("agent", if (settings.provider.usesLumo) "lumo" else "claude")
+            put("agent", if (session.provider.usesLumo) "lumo" else "claude")
 
-            put("tokensEstimated", settings.provider.usesLumo)
+            put("tokensEstimated", session.provider.usesLumo)
             put("reasoningTokens", session.turn.liveThinkingTokens)
 
             val suffix = StatusLineFormatter.thinkingSuffix(session.turn.liveThinkingTokens)
@@ -74,7 +74,7 @@ object JcefState {
 
             put("godModeOn", GodMode.isOn(settings.state))
 
-            put("provider", JcefComposerOptions.providerJson(settings.provider))
+            put("provider", JcefComposerOptions.providerJson(session.provider))
             put("model", JcefComposerOptions.modelJson(session))
             put("mode", JcefComposerOptions.modeJson(mode))
             put("effort", JcefComposerOptions.effortJson(effort))

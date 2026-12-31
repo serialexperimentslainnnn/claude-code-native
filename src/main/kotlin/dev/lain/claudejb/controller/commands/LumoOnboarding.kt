@@ -84,7 +84,7 @@ internal class LumoOnboarding(
         signIn.cancel()
         session.stop()
         ApplicationManager.getApplication().executeOnPooledThread {
-            val env = System.getenv() + settings.resolveEnv()
+            val env = System.getenv() + settings.resolveEnv(Provider.LUMO)
             val revoked = LumoAuth().signOut(LumoBinaryLocator.locate(settings.lumoPath), env)
             settings.setProviderApiKey(Provider.LUMO, "")
             ApplicationManager.getApplication().invokeLater {

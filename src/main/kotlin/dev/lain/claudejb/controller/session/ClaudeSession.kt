@@ -33,6 +33,8 @@ import dev.lain.claudejb.model.session.transcript.TranscriptReconciler
 import dev.lain.claudejb.model.session.turn.SessionSignals
 import dev.lain.claudejb.model.session.turn.TokenAccountant
 import dev.lain.claudejb.model.session.turn.TurnState
+import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.util.edt
 import dev.lain.claudejb.util.thisLogger
 import java.util.concurrent.CopyOnWriteArrayList
@@ -99,6 +101,7 @@ class ClaudeSession(
         edt = ::edt,
         notifier = notifier,
         restartSession = { if (!lifecycle.disposed) restart() },
+        provider = { provider },
     )
 
     @Volatile var sessionId: String? = null
@@ -106,6 +109,9 @@ class ClaudeSession(
 
     @Volatile var launch: LaunchOptions = LaunchOptions()
         internal set
+
+    val provider: Provider
+        get() = launch.provider.ifEmpty { null }?.let(Provider::fromId) ?: ClaudeSettings.getInstance(project).provider
 
     val turn = TurnState()
 
@@ -199,11 +205,7 @@ class ClaudeSession(
     fun sendSideQuestion(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
-        if (!isRunning()) {
-            if (!start()) return
-            prompts.enqueue(trimmed, emptyList(), trimmed)
-            return
-        }
+        if (provider.usesLumo || !isRunning()) return send(trimmed)
         edt {
             transcript.add(Speaker.USER, "↪ $trimmed")
             queries.askSideQuestion(trimmed) { answer ->

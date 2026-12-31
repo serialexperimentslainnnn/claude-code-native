@@ -7,6 +7,7 @@ import dev.lain.claudejb.controller.process.auth.AccountProfile
 import dev.lain.claudejb.controller.process.auth.AuthCli
 import dev.lain.claudejb.controller.process.credentials.CredentialsVault
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.SecretStore
 import dev.lain.claudejb.model.settings.env.resolveEnv
 import java.io.File
@@ -21,6 +22,7 @@ enum class Credential {
 
 class AuthGate(
     private val project: Project,
+    private val provider: () -> Provider,
     private val signInInProgress: () -> Boolean,
     private val launchEnv: () -> Map<String, String>,
     private val onProbed: (Boolean) -> Unit,
@@ -52,7 +54,7 @@ class AuthGate(
         if (!CredentialsVault.credentialsFile().isFile) return
         val settings = ClaudeSettings.getInstance(project)
         val binary = ClaudeBinaryLocator.locate(settings.claudePath) ?: return
-        AuthCli.status(binary, settings.resolveEnv())
+        AuthCli.status(binary, settings.resolveEnv(provider()))
     }
 
     fun hasCredential(settings: ClaudeSettings): Boolean = when (heldCredential(settings)) {
@@ -65,9 +67,9 @@ class AuthGate(
         if (CredentialsVault.hasUsableToken()) return Credential.HELD
         if (CredentialsVault.canRenew()) return Credential.HELD
         if (SecretStore.get(SecretStore.OAUTH_TOKEN) != null) return Credential.HELD
-        if (settings.getProviderApiKey(settings.provider).isNotBlank()) return Credential.HELD
+        if (settings.getProviderApiKey(provider()).isNotBlank()) return Credential.HELD
         if (settings.state.sourceScript.isNotBlank()) return Credential.UNKNOWN
-        val explicit = settings.resolveEnv()
+        val explicit = settings.resolveEnv(provider())
         if (SecretStore.API_KEY in explicit || SecretStore.OAUTH_TOKEN in explicit) return Credential.HELD
         if (settings.signedOut) return Credential.NONE
         val probed = cachedBinaryLogin() ?: return Credential.UNKNOWN
@@ -82,7 +84,7 @@ class AuthGate(
             cachedBinaryLogin()?.let { return it }
             val now = System.currentTimeMillis()
             val binary = ClaudeBinaryLocator.locate(settings.claudePath) ?: return false
-            val reply = AuthCli.status(binary, settings.resolveEnv())
+            val reply = AuthCli.status(binary, settings.resolveEnv(provider()))
             binaryOwnLogin = reply?.loggedIn == true
             ownLoginCheckedAt = now
             return binaryOwnLogin
@@ -107,7 +109,7 @@ class AuthGate(
     }
 
     private fun attemptRenewal(binary: File, settings: ClaudeSettings): Boolean {
-        if (!CredentialsVault.renew(binary, settings.resolveEnv())) return false
+        if (!CredentialsVault.renew(binary, settings.resolveEnv(provider()))) return false
         AccountProfile.invalidate()
         return true
     }
@@ -124,7 +126,7 @@ class AuthGate(
 
     private fun identify(onOurEnv: AuthCli.AuthState, binary: File, settings: ClaudeSettings): AuthCli.AuthState {
         if (!onOurEnv.loggedIn || onOurEnv.email != null || onOurEnv.orgName != null) return onOurEnv
-        val identity = AuthCli.status(binary, settings.resolveEnv())
+        val identity = AuthCli.status(binary, settings.resolveEnv(provider()))
             ?.takeIf { it.email != null || it.orgName != null }
             ?: AuthCli.stored()
         return onOurEnv.copy(

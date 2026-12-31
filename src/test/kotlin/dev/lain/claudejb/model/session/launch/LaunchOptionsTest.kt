@@ -30,15 +30,11 @@ class LaunchOptionsTest {
     }
 
     @Test
-    fun `the provider and the backend lumo answers through differ, and only Lumo against Claude is another agent`() {
+    fun `the provider and the backend lumo answers through differ`() {
         val claude = base.copy(provider = "anthropic")
         val lumo = base.copy(provider = "lumo", lumoBackend = "lumo")
         assertTrue(claude.relaunchDiffers(claude.copy(provider = "deepseek")))
         assertTrue(lumo.relaunchDiffers(lumo.copy(lumoBackend = "ollama")))
-        assertTrue(claude.agentDiffers(lumo))
-        assertTrue(lumo.agentDiffers(claude))
-        assertFalse(claude.agentDiffers(claude.copy(provider = "deepseek")))
-        assertFalse(base.agentDiffers(lumo))
     }
 
     @Test

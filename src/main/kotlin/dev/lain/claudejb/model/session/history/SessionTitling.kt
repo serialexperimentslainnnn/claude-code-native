@@ -16,6 +16,21 @@ class SessionTitling(
         userRenamed = true
     }
 
+    fun named(title: String) {
+        userRenamed = true
+        show(title)
+    }
+
+    fun fromPrompt(prompt: String) {
+        if (!userRenamed) SessionTitleReader.asTitle(prompt)?.let(::show)
+    }
+
+    private fun show(title: String) {
+        if (title == currentTitle()) return
+        setTitle(title)
+        fireTitleChanged()
+    }
+
     fun resolve(id: String) {
         val resolved = SessionTitleReader.read(id)
         if (resolved != null && resolved.text != currentTitle()) {

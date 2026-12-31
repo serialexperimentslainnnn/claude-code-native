@@ -7,6 +7,7 @@ import dev.lain.claudejb.model.protocol.models.ContextUsage
 import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.session.launch.LaunchOptions
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.SecretStore
 
@@ -26,6 +27,7 @@ class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             settings.replaceState(ClaudeSettings.State())
+            LumoPrefs.model = ""
             SecretStore.storeOverride = null
         } finally {
             super.tearDown()
@@ -54,7 +56,7 @@ class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
             it.provider = Provider.ANTHROPIC.id
             it.model = ""
         }
-        session.settings.adopt(LaunchOptions.from(settings))
+        session.settings.adoptStored()
         session.sessionId = "claude-1"
         session.lifecycle.needsLogin = true
         session.signals.lastContextUsage = ContextUsage(totalTokens = 10, maxTokens = 100, percentage = 10.0)
@@ -71,11 +73,29 @@ class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
         assertEquals(0, session.tokens.totalTokens())
     }
 
-    fun `test Lumo chosen in Settings takes over an open chat`() {
+    fun `test the provider chosen for new chats leaves an open chat on its own`() {
         onClaudeWithAHistory()
         settings.update { it.provider = Provider.LUMO.id }
-        session.settings.adopt(LaunchOptions.from(settings))
-        assertNothingOfClaudeIsLeft()
+        session.settings.adoptStored()
+        assertEquals(Provider.ANTHROPIC, session.provider)
+        assertEquals("claude-1", session.sessionId)
+    }
+
+    fun `test choosing Lumo in one chat leaves the other chats on theirs`() {
+        val other = ClaudeSession(project, "Other").also { Disposer.register(testRootDisposable, it) }
+        onClaudeWithAHistory()
+        other.settings.adoptStored()
+        session.settings.changeProvider(Provider.LUMO)
+        other.settings.adoptStored()
+        assertEquals(Provider.LUMO, session.provider)
+        assertEquals(Provider.ANTHROPIC, other.provider)
+        assertEquals("new chats start on the last provider chosen", Provider.LUMO, settings.provider)
+    }
+
+    fun `test adopting the settings keeps a fork a fork`() {
+        session.persistence.restore("claude-1", emptyList(), fork = true)
+        session.settings.adoptStored()
+        assertTrue(session.launch.fork)
     }
 
     fun `test Lumo chosen in the chat takes over the same way`() {
@@ -85,20 +105,27 @@ class SessionLiveSettingsHeadlessTest : BasePlatformTestCase() {
     }
 
     fun `test the first settings a restored chat adopts keep its conversation`() {
-        session.sessionId = "lumo-1"
-        settings.update { it.provider = Provider.LUMO.id }
-        session.settings.adopt(LaunchOptions.from(settings))
+        session.persistence.restore("lumo-1", emptyList(), provider = Provider.LUMO)
+        session.settings.adoptStored()
         assertEquals("lumo-1", session.sessionId)
+        assertEquals(Provider.LUMO, session.provider)
     }
 
-    fun `test a Lumo model is never handed to Claude`() {
-        settings.update {
-            it.provider = Provider.LUMO.id
-            it.model = "lumo-max"
-        }
-        assertEquals("lumo-max", LaunchOptions.from(settings).model)
-        settings.update { it.provider = Provider.ANTHROPIC.id }
-        assertNull(LaunchOptions.from(settings).model)
+    fun `test each agent keeps its own model, and a Lumo one is never handed to Claude`() {
+        LumoPrefs.model = "lumo-max"
+        settings.update { it.model = "lumo-lite" }
+        assertEquals("lumo-max", LaunchOptions.from(settings, Provider.LUMO).model)
+        assertNull(LaunchOptions.from(settings, Provider.ANTHROPIC).model)
+        settings.update { it.model = "sonnet" }
+        assertEquals("sonnet", LaunchOptions.from(settings, Provider.ANTHROPIC).model)
+    }
+
+    fun `test a model chosen in a Lumo chat is kept for Lumo and leaves Claude's alone`() {
+        settings.update { it.model = "sonnet" }
+        session.settings.changeProvider(Provider.LUMO)
+        session.settings.changeModel("lumo-max")
+        assertEquals("lumo-max", LumoPrefs.model)
+        assertEquals("sonnet", settings.state.model)
     }
 
     fun `test adopting the stored settings changes the session and leaves the store as it was`() {

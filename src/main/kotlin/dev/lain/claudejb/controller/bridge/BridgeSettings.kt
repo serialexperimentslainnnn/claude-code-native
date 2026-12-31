@@ -5,6 +5,7 @@ import dev.lain.claudejb.controller.session.ChatSessionManager
 import dev.lain.claudejb.model.bridge.Msg
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.LaunchDefaults
+import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.util.thisLogger
 import dev.lain.claudejb.view.payload.menu.JcefSettingsMenu
@@ -71,11 +72,25 @@ internal class BridgeSettings(private val presenter: ChatPresenter) {
             session.remote.set(m.on, repaintMenu)
             return true
         }
-        val scope = settings.scope.id
-        val models = session.catalog.models.map { it.value }
-        if (!JcefSettingsMenu.apply(scope, settings.state, m.key, m.on, models)) return false
-        settings.update { JcefSettingsMenu.apply(scope, it, m.key, m.on, models) }
+        if (!store(m, settings)) return false
         ChatSessionManager.getInstance(presenter.project).adoptSettings()
         return true
+    }
+
+    private fun store(m: Msg.SettingsToggle, settings: ClaudeSettings): Boolean {
+        val models = session.catalog.models.map { it.value }
+        if (session.provider.usesLumo && m.key.startsWith(LUMO_MODEL)) {
+            val model = m.key.removePrefix(LUMO_MODEL)
+            if (m.on && model in models) LumoPrefs.model = model
+            return model in models
+        }
+        val scope = settings.scope.id
+        if (!JcefSettingsMenu.apply(scope, settings.state, m.key, m.on, models)) return false
+        settings.update { JcefSettingsMenu.apply(scope, it, m.key, m.on, models) }
+        return true
+    }
+
+    private companion object {
+        const val LUMO_MODEL = JcefSettingsMenu.MODEL + ":"
     }
 }

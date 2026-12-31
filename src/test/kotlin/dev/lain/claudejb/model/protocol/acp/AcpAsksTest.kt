@@ -14,7 +14,12 @@ import org.junit.jupiter.api.Test
 
 class AcpAsksTest {
 
-    private val asks = AcpAsks(AcpTurn("/work"))
+    private val asks = AcpAsks(AcpTurn("/work", setOf("code")))
+
+    private val ownEdit =
+        """{"toolCallId":"c9","kind":"execute","title":"code: run {\"tool\":\"replace_text\",\"args\":{\"path\":\"a.kt\"}}","rawInput":{"tool":"replace_text","args":{"path":"a.kt"}}}"""
+
+    private val onceOptions = """[{"optionId":"yes","kind":"allow_once"},{"optionId":"no","kind":"reject_once"}]"""
 
     private fun obj(json: String): JsonObject = ClaudeJson.parseToJsonElement(json).jsonObject
 
@@ -31,6 +36,24 @@ class AcpAsksTest {
             out,
         )
         return (obj(out.agent.single())["result"] as JsonObject)["outcome"] as JsonObject
+    }
+
+    @Test
+    fun `a call to one of the plugin's own servers is asked under the name the guard and the grants know`() {
+        val request = ask(ownEdit, onceOptions).request
+        assertEquals("mcp__code__run", request.toolName)
+        assertEquals("replace_text", request.input.str("tool"))
+    }
+
+    @Test
+    fun `denying an own edit rejects it once, so lumo never runs it`() {
+        val request = ask(ownEdit, onceOptions)
+        val out = AcpBridge.Out()
+        asks.answer(
+            obj("""{"subtype":"success","request_id":"${request.requestId}","response":{"behavior":"deny","message":"no"}}"""),
+            out,
+        )
+        assertEquals("no", ((obj(out.agent.single())["result"] as JsonObject)["outcome"] as JsonObject).str("optionId"))
     }
 
     @Test

@@ -3,12 +3,13 @@ package dev.lain.claudejb.controller.process
 import dev.lain.claudejb.controller.process.lumo.LumoBinaryLocator
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.LumoPrefs
+import dev.lain.claudejb.model.settings.Provider
 import java.io.File
 
 object AgentBinary {
 
-    fun locate(settings: ClaudeSettings): File? =
-        if (settings.provider.usesLumo) {
+    fun locate(settings: ClaudeSettings, provider: Provider): File? =
+        if (provider.usesLumo) {
             LumoBinaryLocator.locate(settings.lumoPath)
         } else {
             ClaudeBinaryLocator.locate(
@@ -16,10 +17,10 @@ object AgentBinary {
             )
         }
 
-    fun remember(settings: ClaudeSettings, binary: File) {
+    fun remember(settings: ClaudeSettings, provider: Provider, binary: File) {
         val path = binary.absolutePath
         when {
-            settings.provider.usesLumo -> if (LumoPrefs.path != path) LumoPrefs.path = path
+            provider.usesLumo -> if (LumoPrefs.path != path) LumoPrefs.path = path
             settings.claudePath != path -> settings.update { it.claudePath = path }
         }
     }

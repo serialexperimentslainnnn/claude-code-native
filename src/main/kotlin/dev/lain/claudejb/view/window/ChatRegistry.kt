@@ -13,8 +13,6 @@ import dev.lain.claudejb.controller.commands.TabSessionCommands
 import dev.lain.claudejb.controller.session.ChatSessionManager
 import dev.lain.claudejb.controller.session.ClaudeSession
 import dev.lain.claudejb.controller.session.McpLink
-import dev.lain.claudejb.model.session.launch.LaunchOptions
-import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.rpc.ChatEvent
 import dev.lain.claudejb.rpc.ChatId
 import dev.lain.claudejb.rpc.ChatRef
@@ -67,7 +65,7 @@ internal class ChatRegistry(private val project: Project) : Disposable {
             prewarmed = true
             McpLink.prewarm(project)
         }
-        session.settings.adopt(LaunchOptions.from(ClaudeSettings.getInstance(project)))
+        session.settings.adoptStored()
         session.start()
         val presenter = ChatPresenter(project, session, ChatId(UUID.randomUUID().toString()), this)
         Disposer.register(this, presenter)

@@ -2,7 +2,6 @@ package dev.lain.claudejb.model.protocol.acp
 
 import dev.lain.claudejb.model.protocol.ClaudeJson
 import dev.lain.claudejb.model.protocol.control.ControlProtocol
-import dev.lain.claudejb.model.protocol.intField
 import dev.lain.claudejb.model.protocol.str
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -18,67 +17,74 @@ class AcpBridge(private val launch: AcpLaunch) {
         val host = ArrayList<String>()
     }
 
-    private sealed interface Waiting {
-        data object Initialize : Waiting
-        data object NewSession : Waiting
-        data object LoadSession : Waiting
-        data object Prompt : Waiting
-        data class Config(val hostRequestId: String?, val configId: String, val value: String) : Waiting
-    }
-
-    private val waiting = HashMap<Long, Waiting>()
-    private val backlog = ArrayList<String>()
+    private val calls = AcpCalls()
     private val catalog = AcpCatalog()
-    private val turn = AcpTurn(launch.cwd)
+    private val turn = AcpTurn(launch.cwd, launch.ownServers)
     private val asks = AcpAsks(turn)
     private val usage = AcpUsage()
-    private var nextId = 0L
+    private val prompts = AcpPrompts(launch)
+    private val replay = AcpReplay(launch.ownServers)
     private var aligning = 0
     private var sessionId = ""
     private var agentVersion = ""
     private var ready = false
     private var loading = false
     private var hostInit: String? = null
-    private var prelude: String? = launch.prelude.takeIf { launch.resumeId == null }
     private var wantedMode = launch.mode
 
-    fun open(): Out = Out().also { call(it, "initialize", AcpWire.initialize(launch.clientVersion), Waiting.Initialize) }
+    fun open(): Out = Out().also { calls.ask(it, "initialize", AcpWire.initialize(launch.clientVersion), ::establish) }
 
-    fun fromHost(line: String): Out = Out().also { out -> parse(line)?.let { host(it, line, out) } }
+    fun fromHost(line: String): Out = Out().also { out -> parse(line)?.let { host(it, out) } }
 
     fun fromAgent(line: String): Out = Out().also { out -> parse(line)?.let { agent(it, out) } }
 
-    private fun host(msg: JsonObject, line: String, out: Out) {
+    private fun host(msg: JsonObject, out: Out) {
         when (msg.str("type")) {
-            "user" -> if (ready) prompt(msg, out) else backlog += line
+            "user" -> {
+                prompts.message(msg)
+                pump(out)
+            }
+
             "control_request" -> control(msg.str("request_id") ?: return, msg["request"] as? JsonObject ?: return, out)
+
             "control_response" -> (msg["response"] as? JsonObject)?.let { if (asks.answer(it, out)) interrupt(out) }
         }
     }
 
-    private fun prompt(msg: JsonObject, out: Out) {
-        call(out, "session/prompt", AcpWire.prompt(sessionId, AcpPrompt.blocks(msg, prelude)), Waiting.Prompt)
-        prelude = null
+    private fun pump(out: Out) {
+        if (!ready) return
+        prompts.next()?.let { calls.ask(out, "session/prompt", AcpWire.prompt(sessionId, it), ::finished) }
     }
 
     private fun control(id: String, request: JsonObject, out: Out) {
         when (val subtype = request.str("subtype")) {
             "initialize" -> if (ready) out.host += initialized(id) else hostInit = id
 
-            "interrupt" -> {
-                interrupt(out)
-                out.host += ControlProtocol.success(id)
-            }
+            "interrupt" -> interrupt(out).also { out.host += ControlProtocol.success(id) }
 
             "set_model" -> setModel(id, request.str("model"), out)
 
             "set_permission_mode" -> setMode(id, AcpLaunch.modeFor(request.str("mode").orEmpty()), out)
 
-            "get_context_usage" ->
-                out.host += usage.context()?.let { ControlProtocol.success(id, it) } ?: ControlProtocol.error(id, NO_USAGE)
+            "rename_session" -> {
+                request.str("title")?.let(prompts::rename)
+                pump(out)
+                out.host += ControlProtocol.success(id)
+            }
 
-            else -> out.host += ControlProtocol.error(id, "Lumo Code does not support $subtype")
+            "list_sessions" -> calls.ask(out, "session/list", AcpWire.listSessions(launch.cwd)) { reply, then ->
+                then.host += answered(id, reply.error, reply.result)
+            }
+
+            else -> out.host += answer(id, subtype)
         }
+    }
+
+    private fun answer(id: String, subtype: String?): String = when (subtype) {
+        "get_context_usage" -> usage.context()?.let { ControlProtocol.success(id, it) } ?: ControlProtocol.error(id, AcpAnswers.NO_USAGE)
+        "mcp_status" -> ControlProtocol.success(id, AcpAnswers.servers(launch.mcpServers))
+        "get_binary_version" -> ControlProtocol.success(id, AcpAnswers.version(agentVersion))
+        else -> ControlProtocol.error(id, "Lumo Code does not support $subtype")
     }
 
     private fun setModel(id: String, model: String?, out: Out) = when {
@@ -97,11 +103,31 @@ class AcpBridge(private val launch: AcpLaunch) {
     }
 
     private fun configure(out: Out, hostId: String?, configId: String, value: String) =
-        call(out, "session/set_config_option", AcpWire.setConfig(sessionId, configId, value), Waiting.Config(hostId, configId, value))
+        calls.ask(out, "session/set_config_option", AcpWire.setConfig(sessionId, configId, value)) { reply, then ->
+            adopt(configId, value, reply)
+            if (hostId != null) {
+                then.host += answered(hostId, reply.error)
+            } else if (--aligning == 0) {
+                becomeReady(then)
+            }
+        }
+
+    private fun adopt(configId: String, value: String, reply: AcpReply) {
+        val isModel = configId == "model"
+        if (reply.error == null) {
+            catalog.adoptOptions(reply.result["configOptions"] as? JsonArray)
+            if (isModel) catalog.model = value else catalog.mode = value
+        } else if (!isModel) {
+            wantedMode = catalog.mode
+        }
+    }
 
     private fun interrupt(out: Out) {
         if (sessionId.isNotEmpty()) out.agent += AcpWire.notification("session/cancel", AcpWire.session(sessionId))
         asks.cancelAll(out, tellAgent = true)
+        if (prompts.waiting == 0) return
+        out.host += HostLines.notice(AcpAnswers.unsent(prompts.waiting))
+        prompts.dropMessages()
     }
 
     private fun agent(msg: JsonObject, out: Out) {
@@ -111,7 +137,7 @@ class AcpBridge(private val launch: AcpLaunch) {
         when {
             method != null && id != null -> agentRequest(id, method, params, out)
             method == "session/update" -> (params?.get("update") as? JsonObject)?.let { update(it, out) }
-            method == null && id != null -> response((id as? JsonPrimitive)?.longOrNull ?: return, msg, out)
+            method == null && id != null -> calls.settle((id as? JsonPrimitive)?.longOrNull ?: return, msg, out)
         }
     }
 
@@ -121,8 +147,19 @@ class AcpBridge(private val launch: AcpLaunch) {
             "config_option_update" -> catalog.adoptOptions(update["configOptions"] as? JsonArray)
             "current_mode_update" -> update.str("currentModeId")?.let { catalog.mode = it }
             "usage_update" -> usage.adopt(update)
-            else -> if (!loading) turn.update(update, out.host)
+            else -> conversation(update, out)
         }
+    }
+
+    private fun conversation(update: JsonObject, out: Out) = when {
+        loading -> replay.update(update)
+
+        update.str("sessionUpdate") == "session_info_update" ->
+            update.str("title")?.let { out.host += HostLines.recalled(it, emptyList()) }
+
+        !prompts.renaming -> turn.update(update, out.host)
+
+        else -> Unit
     }
 
     private fun agentRequest(id: JsonElement, method: String, params: JsonObject?, out: Out) {
@@ -133,33 +170,30 @@ class AcpBridge(private val launch: AcpLaunch) {
         out.agent += AcpWire.error(id, AcpWire.METHOD_NOT_FOUND, "Method not found: $method")
     }
 
-    private fun response(key: Long, msg: JsonObject, out: Out) {
-        val waited = waiting.remove(key) ?: return
-        val error = msg["error"] as? JsonObject
-        val result = msg["result"] as? JsonObject ?: JsonObject(emptyMap())
-        when (waited) {
-            Waiting.Initialize -> if (error != null) fail(error, out) else establish(result, out)
-            Waiting.NewSession -> if (error != null) fail(error, out) else opened(result.str("sessionId").orEmpty(), result, out)
-            Waiting.LoadSession -> loaded(error, result, out)
-            is Waiting.Config -> configured(waited, error, result, out)
-            Waiting.Prompt -> finished(error, result, out)
-        }
-    }
+    private fun answered(hostId: String, error: JsonObject?, payload: JsonObject? = null): String =
+        if (error == null) ControlProtocol.success(hostId, payload) else ControlProtocol.error(hostId, AcpAnswers.failure(error))
 
-    private fun establish(result: JsonObject, out: Out) {
-        agentVersion = (result["agentInfo"] as? JsonObject)?.str("version").orEmpty()
+    private fun establish(reply: AcpReply, out: Out) {
+        if (reply.error != null) return fail(reply.error, out)
+        agentVersion = (reply.result["agentInfo"] as? JsonObject)?.str("version").orEmpty()
         val resume = launch.resumeId ?: return newSession(out)
         loading = true
-        call(out, "session/load", AcpWire.loadSession(resume, launch.cwd, launch.mcpServers), Waiting.LoadSession)
+        calls.ask(out, "session/load", AcpWire.loadSession(resume, launch.cwd, launch.mcpServers), ::loaded)
     }
 
-    private fun newSession(out: Out) = call(out, "session/new", AcpWire.newSession(launch.cwd, launch.mcpServers), Waiting.NewSession)
+    private fun newSession(out: Out) =
+        calls.ask(out, "session/new", AcpWire.newSession(launch.cwd, launch.mcpServers)) { reply, then ->
+            if (reply.error != null) fail(reply.error, then) else opened(reply.result.str("sessionId").orEmpty(), reply.result, then)
+        }
 
-    private fun loaded(error: JsonObject?, result: JsonObject, out: Out) {
+    private fun loaded(reply: AcpReply, out: Out) {
         loading = false
-        if (error == null) return opened(launch.resumeId.orEmpty(), result, out)
-        out.host += HostLines.notice(LOST)
-        prelude = launch.prelude
+        if (reply.error == null) {
+            replay.recalled()?.let { out.host += it }
+            return opened(launch.resumeId.orEmpty(), reply.result, out)
+        }
+        out.host += HostLines.notice(AcpAnswers.LOST)
+        prompts.startAfresh()
         newSession(out)
     }
 
@@ -176,73 +210,40 @@ class AcpBridge(private val launch: AcpLaunch) {
         configure(out, null, configId, value)
     }
 
-    private fun configured(waited: Waiting.Config, error: JsonObject?, result: JsonObject, out: Out) {
-        val isModel = waited.configId == "model"
-        if (error == null) {
-            catalog.adoptOptions(result["configOptions"] as? JsonArray)
-            if (isModel) catalog.model = waited.value else catalog.mode = waited.value
-        } else if (!isModel) {
-            wantedMode = catalog.mode
-        }
-        val hostId = waited.hostRequestId
-        when {
-            hostId == null -> if (--aligning == 0) becomeReady(out)
-            error == null -> out.host += ControlProtocol.success(hostId)
-            else -> out.host += ControlProtocol.error(hostId, message(error))
-        }
-    }
-
     private fun becomeReady(out: Out) {
         ready = true
         val mode = AcpLaunch.hostModeFor(catalog.mode.ifEmpty { wantedMode })
         out.host += HostLines.init(sessionId, catalog.model, launch.cwd, mode, "Lumo Code $agentVersion".trim())
         hostInit?.let { out.host += initialized(it) }
         hostInit = null
-        val queued = backlog.toList()
-        backlog.clear()
-        queued.forEach { line -> parse(line)?.let { host(it, line, out) } }
+        pump(out)
     }
 
     private fun initialized(id: String): String = ControlProtocol.success(id, catalog.initializeResponse(launch.account))
 
-    private fun finished(error: JsonObject?, result: JsonObject, out: Out) {
+    private fun finished(reply: AcpReply, out: Out) {
+        val renamed = prompts.renaming
+        prompts.settle()
+        if (!renamed) endTurn(reply.error?.let(AcpAnswers::failure) ?: AcpAnswers.stopped(reply.result), out)
+        pump(out)
+    }
+
+    private fun endTurn(failure: String?, out: Out) {
         turn.finish(out.host)
         asks.cancelAll(out, tellAgent = false)
-        val text = if (error != null) message(error) else STOPS[result.str("stopReason")]
-        out.host += HostLines.result(sessionId, text != null, text.orEmpty())
+        if (prompts.waiting == 0) {
+            out.host += HostLines.result(sessionId, failure != null, failure.orEmpty())
+        } else {
+            failure?.let { out.host += HostLines.notice(it) }
+        }
     }
 
     private fun fail(error: JsonObject, out: Out) {
-        val text = message(error)
+        val text = AcpAnswers.failure(error)
         hostInit?.let { out.host += ControlProtocol.error(it, text) }
         hostInit = null
         out.host += HostLines.result(sessionId, true, text)
     }
 
-    private fun message(error: JsonObject): String {
-        val text = error.str("message").orEmpty()
-        val lower = text.lowercase()
-        if (error.intField("code") == AcpWire.AUTH_REQUIRED || AUTH_HINTS.any { it in lower }) return NOT_SIGNED_IN
-        return text.ifEmpty { "Lumo Code failed" }
-    }
-
-    private fun call(out: Out, method: String, params: JsonObject, waited: Waiting) {
-        val id = ++nextId
-        waiting[id] = waited
-        out.agent += AcpWire.request(id, method, params)
-    }
-
     private fun parse(line: String): JsonObject? = runCatching { ClaudeJson.parseToJsonElement(line) }.getOrNull() as? JsonObject
-
-    private companion object {
-        const val NOT_SIGNED_IN = "Not logged in to Lumo Code. Sign in with Proton to continue."
-        val AUTH_HINTS = listOf("http 401", "unauthorized", "invalid or expired api key", "invalid api key", "not logged in")
-        const val NO_USAGE = "Lumo Code has not reported its context yet"
-        const val LOST = "That Lumo conversation is no longer available — started a new one."
-        val STOPS = mapOf(
-            "refusal" to "Lumo declined to continue this turn.",
-            "max_tokens" to "Lumo stopped: the reply reached its token limit.",
-            "max_turn_requests" to "Lumo stopped: the turn reached its request limit.",
-        )
-    }
 }

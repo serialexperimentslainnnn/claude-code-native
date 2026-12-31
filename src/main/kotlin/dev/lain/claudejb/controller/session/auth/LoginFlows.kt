@@ -5,6 +5,7 @@ import com.intellij.openapi.ui.Messages
 import dev.lain.claudejb.controller.process.auth.ClaudeLoginFlow
 import dev.lain.claudejb.controller.session.SessionNotifier
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.SecretStore
 import dev.lain.claudejb.model.settings.env.resolveEnv
 import java.io.File
@@ -32,7 +33,7 @@ class LoginAttempt(
     @Volatile private var pty: ClaudeLoginFlow? = null
 
     fun start(): Boolean {
-        val env = System.getenv() + ClaudeSettings.getInstance(project).resolveEnv()
+        val env = System.getenv() + ClaudeSettings.getInstance(project).resolveEnv(Provider.ANTHROPIC)
         val flow = ClaudeLoginFlow(binary.absolutePath, project.basePath, env, args = mode.args, spawn = spawn)
         val started = flow.start(listener)
         if (started) pty = flow

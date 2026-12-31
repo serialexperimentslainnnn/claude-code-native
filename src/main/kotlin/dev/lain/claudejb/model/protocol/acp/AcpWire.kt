@@ -75,6 +75,8 @@ object AcpWire {
         put("prompt", blocks)
     }
 
+    fun listSessions(cwd: String): JsonObject = buildJsonObject { put("cwd", cwd) }
+
     fun session(sessionId: String): JsonObject = buildJsonObject { put("sessionId", sessionId) }
 
     fun setConfig(sessionId: String, configId: String, value: String): JsonObject = buildJsonObject {

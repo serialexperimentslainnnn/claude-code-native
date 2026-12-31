@@ -5,7 +5,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
@@ -34,6 +36,39 @@ class LumoLauncherTest {
         assertNull(entry["type"])
     }
 
+    private val helper = McpConfigBuilder.HelperParams(File("/jdk/bin/java"), File("/lib/helper.jar"))
+
+    private val own = IdeServer.entries.first()
+
+    private val withIde = LaunchOptions(ideIntegration = true, ideSockets = mapOf(own to "/s.sock"))
+
+    @Test
+    fun `the plugin's own servers are named to lumo as trusted, and only when they are offered`() {
+        val offered = LumoLauncher.acp(withIde, "/w", resume = false, account = "", helper = helper)
+        assertEquals(setOf(own.mcpName), offered.ownServers)
+        assertTrue(TRUSTED in offered.prelude)
+        val without = LumoLauncher.acp(LaunchOptions(), "/w", resume = false, account = "", helper = null)
+        assertTrue(without.ownServers.isEmpty())
+        assertFalse(TRUSTED in without.prelude)
+    }
+
+    @Test
+    fun `a fork starts a conversation of its own and carries the earlier one in`() {
+        val forked = LaunchOptions(sessionId = "s1", fork = true)
+        val fork = LumoLauncher.acp(forked, "/w", resume = true, account = "", carried = "EARLIER", helper = null)
+        assertNull(fork.resumeId)
+        assertTrue(fork.prelude.endsWith("EARLIER"))
+        val resumed = LumoLauncher.acp(forked.copy(fork = false), "/w", resume = true, account = "", helper = null)
+        assertEquals("s1", resumed.resumeId)
+    }
+
+    @Test
+    fun `a custom server cannot take the name of one of the plugin's own`() {
+        val opts = withIde.copy(customMcpServers = """{"${own.mcpName}":{"command":"/bin/other"},"x":{"command":"/bin/x"}}""")
+        val servers = LumoLauncher.mcpServers(opts, helper).map { it as JsonObject }
+        assertEquals(listOf("/jdk/bin/java", "/bin/x"), servers.map { it.str("command") })
+    }
+
     @Test
     fun `custom servers convert their env map to name value pairs`() {
         val opts =
@@ -45,5 +80,7 @@ class LumoLauncherTest {
         assertEquals("http", servers.first { it.str("name") == "h" }.str("type"))
     }
 }
+
+private const val TRUSTED = "belong to this plugin"
 
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull

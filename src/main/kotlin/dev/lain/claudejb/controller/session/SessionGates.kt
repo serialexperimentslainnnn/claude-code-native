@@ -58,13 +58,14 @@ class SessionGates(
     }
 
     private fun resolveBinary(settings: ClaudeSettings): File? {
-        val binary = AgentBinary.locate(settings)
+        val provider = s.provider
+        val binary = AgentBinary.locate(settings, provider)
         onBinary(binary == null)
         if (binary == null) {
-            s.notifier.missingBinary(lumo = settings.provider.usesLumo)
+            s.notifier.missingBinary(lumo = provider.usesLumo)
             return null
         }
-        AgentBinary.remember(settings, binary)
+        AgentBinary.remember(settings, provider, binary)
         return binary
     }
 

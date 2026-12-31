@@ -26,10 +26,11 @@ object AcpTools {
     private const val DIGEST_CHARS = 16
     private val UNSAFE_IN_A_GRANT = Regex("[^A-Za-z0-9_.-]+")
 
-    fun map(call: JsonObject, cwd: String): Mapped {
+    fun map(call: JsonObject, cwd: String, own: Set<String> = emptySet()): Mapped {
         val raw = call["rawInput"] as? JsonObject ?: JsonObject(emptyMap())
         val name = call.str("name")
         val title = call.str("title")
+        if (name == null) AcpOwn.map(title, raw, own)?.let { return it }
         val kind = call.str("kind")
         val proven = if (name != null) Shape.entries.firstOrNull { it.id == name } else provenBy(kind, title, raw)
         val grantName = proven?.tool ?: foreignGrant(name, title, raw)

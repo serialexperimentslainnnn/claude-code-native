@@ -83,6 +83,6 @@ internal class SettingsLumoSection(private val settings: ClaudeSettings) : Setti
             "<b>Lumo (Proton)</b> answers through your Proton sign-in or the Lumo API key above. Any other backend makes " +
                 "<code>lumo</code> call that provider directly with a key you bring, passed as <code>LUMO_PROVIDER</code> " +
                 "plus the provider's own variable; Ollama and LM Studio run locally and need none. Keys live in the IDE " +
-                "password safe and reach only the <code>lumo</code> process. Changing the backend restarts the open chats."
+                "password safe and reach only the <code>lumo</code> process. Changing the backend restarts the open Lumo chats."
     }
 }

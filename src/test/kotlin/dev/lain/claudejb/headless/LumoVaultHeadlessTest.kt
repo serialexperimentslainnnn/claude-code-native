@@ -118,20 +118,19 @@ class LumoVaultHeadlessTest : BasePlatformTestCase() {
 
     fun `test the vaulted key reaches lumo and a typed key outranks it`() {
         LumoLogin.store(LumoLogin.Files(blob(), ""))
-        assertEquals("machine-key", settings.resolveEnv()[Provider.LUMO_API_KEY])
+        assertEquals("machine-key", settings.resolveEnv(Provider.LUMO)[Provider.LUMO_API_KEY])
 
         settings.setProviderApiKey(Provider.LUMO, "typed-key")
-        assertEquals("typed-key", settings.resolveEnv()[Provider.LUMO_API_KEY])
+        assertEquals("typed-key", settings.resolveEnv(Provider.LUMO)[Provider.LUMO_API_KEY])
     }
 
     fun `test the vaulted key stays out of every other provider and backend`() {
         LumoLogin.store(LumoLogin.Files(blob(), ""))
         LumoPrefs.backend = LumoBackend.OLLAMA
-        assertNull(settings.resolveEnv()[Provider.LUMO_API_KEY])
+        assertNull(settings.resolveEnv(Provider.LUMO)[Provider.LUMO_API_KEY])
 
         LumoPrefs.backend = LumoBackend.LUMO
-        settings.update { it.provider = Provider.ANTHROPIC.id }
-        assertNull(settings.resolveEnv()[Provider.LUMO_API_KEY])
+        assertNull(settings.resolveEnv(Provider.ANTHROPIC)[Provider.LUMO_API_KEY])
     }
 
     fun `test signing out revokes from a private home that does not outlive it`() {

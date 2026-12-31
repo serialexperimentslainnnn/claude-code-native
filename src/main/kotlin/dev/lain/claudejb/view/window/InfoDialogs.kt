@@ -11,7 +11,8 @@ object InfoDialogs {
 
     fun showBinaryVersion(project: Project, session: ClaudeSession) {
         session.queries.requestBinaryVersion { payload ->
-            Messages.showInfoMessage(project, formatBinaryVersion(payload), "Claude Binary Version")
+            val binary = if (session.provider.usesLumo) "lumo" else "claude"
+            Messages.showInfoMessage(project, formatBinaryVersion(payload, binary), "${session.provider.agentName} Binary Version")
         }
     }
 
@@ -31,11 +32,11 @@ object InfoDialogs {
         Messages.showInfoMessage(project, text, "Agents")
     }
 
-    fun formatBinaryVersion(payload: JsonObject?): String {
+    fun formatBinaryVersion(payload: JsonObject?, binary: String = "claude"): String {
         val version = payload?.str("version")
             ?: payload?.str("binary_version")
             ?: payload?.str("claude_code_version")
-        return if (version.isNullOrBlank()) "Binary version unavailable." else "claude $version"
+        return if (version.isNullOrBlank()) "Binary version unavailable." else "$binary $version"
     }
 
     fun formatEffectiveSettings(payload: JsonObject?): String {

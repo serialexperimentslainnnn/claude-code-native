@@ -12,7 +12,7 @@ object LumoGate {
 
     fun credential(settings: ClaudeSettings): Credential {
         if (LumoPrefs.backend != LumoBackend.LUMO) return Credential.HELD
-        val env = settings.resolveEnv()
+        val env = settings.resolveEnv(Provider.LUMO)
         val home = LumoVault.home(env)
         home?.let(LumoVault::harvest)
         val held = !env[Provider.LUMO_API_KEY].isNullOrBlank() ||

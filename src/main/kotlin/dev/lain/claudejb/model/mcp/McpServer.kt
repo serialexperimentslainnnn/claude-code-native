@@ -64,6 +64,7 @@ class McpServer(
                             put("name", spec.name)
                             put("description", spec.description)
                             put("inputSchema", spec.inputSchema)
+                            if (!spec.mutates) put("annotations", READ_ONLY)
                         },
                     )
                 }
@@ -129,6 +130,10 @@ class McpServer(
         val MODERN_VERSIONS = listOf("2026-07-28")
         val LEGACY_VERSIONS = listOf("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
         private const val DISCOVER_TTL_MILLIS = 3_600_000
+        private val READ_ONLY = buildJsonObject {
+            put("readOnlyHint", true)
+            put("openWorldHint", false)
+        }
         private const val LIST_TTL_MILLIS = 300_000
     }
 }

@@ -26,6 +26,7 @@ internal class SessionDiffAction(private val project: Project) :
 
     override fun actionPerformed(e: AnActionEvent) {
         val session = session() ?: return
+        if (session.provider.usesLumo) return info(NOT_WITH_LUMO)
         session.queries.requestWorkspaceDiff { diff ->
             when (diff) {
                 null -> info(NOTHING)
@@ -80,6 +81,8 @@ internal class SessionDiffAction(private val project: Project) :
     private companion object {
         const val TITLE = "Session Changes"
         const val NOTHING = "This session has not changed any files that can be diffed."
+
+        const val NOT_WITH_LUMO = "Lumo Code does not report what a session changed. Each edit keeps its own diff in the chat."
 
         const val MAX_TABS = 8
     }

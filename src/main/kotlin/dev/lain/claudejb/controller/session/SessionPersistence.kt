@@ -5,10 +5,15 @@ import com.intellij.util.concurrency.AppExecutorUtil
 import dev.lain.claudejb.controller.session.guard.GuardRestore
 import dev.lain.claudejb.controller.session.history.SessionHistory
 import dev.lain.claudejb.model.protocol.control.ControlProtocol
+import dev.lain.claudejb.model.protocol.models.SessionRecalledInfo
+import dev.lain.claudejb.model.session.history.RecalledRows
 import dev.lain.claudejb.model.session.history.SessionTitling
+import dev.lain.claudejb.model.session.history.SessionTranscriptReader
+import dev.lain.claudejb.model.session.launch.CarriedConversation
 import dev.lain.claudejb.model.session.transcript.EntryDTO
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.model.session.transcript.ToolState
+import dev.lain.claudejb.model.settings.Provider
 
 class SessionPersistence(
     private val s: ClaudeSession,
@@ -25,9 +30,14 @@ class SessionPersistence(
         requestGeneratedTitle = s.queries::requestGeneratedTitle,
     )
 
-    fun restore(savedSessionId: String, dtos: List<EntryDTO>, fork: Boolean = false) {
+    @Volatile private var digest = ""
+
+    val carried: String get() = if (s.launch.fork) digest else ""
+
+    fun restore(savedSessionId: String, dtos: List<EntryDTO>, fork: Boolean = false, provider: Provider = s.provider) {
         s.sessionId = savedSessionId
-        s.launch = s.launch.copy(fork = fork)
+        s.launch = s.launch.on(provider).copy(fork = fork)
+        digest = if (fork && provider.usesLumo) CarriedConversation.digest(dtos) else ""
         s.agentScanner.restoreAdmitted(onTasksReplayed = fireState)
         s.prompts.forgetTurn()
         val saved = s.guard.restore(savedSessionId)
@@ -36,6 +46,32 @@ class SessionPersistence(
             s.transcript.clear()
             withGuard.forEach(::replay)
         }
+    }
+
+    fun shown(): List<EntryDTO> = s.transcript.entries.filter { it.speaker in CONVERSATION }.map {
+        EntryDTO(
+            it.speaker.name,
+            it.text,
+            meta = it.meta,
+            toolUseId = it.toolUseId,
+            parentToolUseId = it.parentToolUseId,
+            filePath = it.filePath,
+            commandText = it.commandText,
+            messageText = it.messageText,
+            failed = it.toolState == ToolState.ERROR,
+        )
+    }
+
+    fun recall(info: SessionRecalledInfo) = edt {
+        if (s.transcript.entries.none { it.speaker == Speaker.USER }) {
+            RecalledRows.of(info.lines, SessionTranscriptReader.DEFAULT_RESTORE_CAP).forEach(::replay)
+        }
+        if (info.title.isNotBlank()) titling.named(info.title) else titleFromFirstPrompt()
+    }
+
+    private fun titleFromFirstPrompt() {
+        if (s.gitIntegration) return
+        s.transcript.entries.firstOrNull { it.speaker == Speaker.USER }?.text?.let(titling::fromPrompt)
     }
 
     private fun replay(dto: EntryDTO) {
@@ -61,13 +97,11 @@ class SessionPersistence(
     }
 
     fun recordOpenAndTitle(id: String) {
+        val lumo = s.provider.usesLumo
+        if (lumo) titleFromFirstPrompt()
         AppExecutorUtil.getAppExecutorService().execute {
-            if (!s.gitIntegration) titling.resolve(id)
-            SessionHistory.getInstance(project).setOpenSessions(
-                ChatSessionManager.getInstance(project).all()
-                    .filterNot { it.gitIntegration }
-                    .mapNotNull { it.sessionId },
-            )
+            if (!lumo && !s.gitIntegration) titling.resolve(id)
+            SessionHistory.getInstance(project).setOpenSessions(ChatSessionManager.getInstance(project).openChats())
         }
     }
 
@@ -78,5 +112,9 @@ class SessionPersistence(
         titling.markRenamed()
         s.title = trimmed
         edt(fireTitleChanged)
+    }
+
+    private companion object {
+        val CONVERSATION = setOf(Speaker.USER, Speaker.ASSISTANT, Speaker.THINKING, Speaker.TOOL, Speaker.TOOL_OUTPUT)
     }
 }

@@ -11,6 +11,8 @@ data class AcpLaunch(
     val prelude: String,
     val account: String,
     val clientVersion: String,
+    val rules: String = "",
+    val ownServers: Set<String> = emptySet(),
 ) {
     companion object {
         fun modeFor(permissionMode: String): String = if (permissionMode == "plan") "plan" else "ask"

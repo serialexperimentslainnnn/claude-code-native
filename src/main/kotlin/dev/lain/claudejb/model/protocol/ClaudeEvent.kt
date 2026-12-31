@@ -22,6 +22,7 @@ import dev.lain.claudejb.model.protocol.models.PluginInstallInfo
 import dev.lain.claudejb.model.protocol.models.PromptSuggestionInfo
 import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.protocol.models.ResultMessage
+import dev.lain.claudejb.model.protocol.models.SessionRecalledInfo
 import dev.lain.claudejb.model.protocol.models.SessionStateInfo
 import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.SystemInit
@@ -95,6 +96,8 @@ sealed interface ClaudeEvent {
     data class Result(val result: ResultMessage) : Conversation
 
     data class LocalCommandOutput(val content: String) : Conversation
+
+    data class SessionRecalled(val info: SessionRecalledInfo) : Conversation
 
     data class StatusNotice(val text: String) : Notice
 

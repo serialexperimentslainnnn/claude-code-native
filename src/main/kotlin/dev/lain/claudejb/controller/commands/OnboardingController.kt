@@ -41,7 +41,7 @@ internal class OnboardingController(
     fun onStateChanged() {
         if (installLaunched && !session.lifecycle.binaryMissing) {
             installLaunched = false
-            val agent = ClaudeSettings.getInstance(project).provider.agentName
+            val agent = session.provider.agentName
             notifyInfo("$agent installed", "The $agent binary was found — starting the session.")
         }
     }
@@ -128,7 +128,7 @@ internal class OnboardingController(
     private fun recheckBinary() {
         ApplicationManager.getApplication().executeOnPooledThread {
             session.lifecycle.refreshBootState()
-            if (AgentBinary.locate(ClaudeSettings.getInstance(project)) != null) return@executeOnPooledThread
+            if (AgentBinary.locate(ClaudeSettings.getInstance(project), session.provider) != null) return@executeOnPooledThread
             ApplicationManager.getApplication().invokeLater {
                 pushBootError("Still not found. If the install just finished, give it a moment — this card checks again on its own.")
             }
@@ -140,7 +140,7 @@ internal class OnboardingController(
         exec("$callback && $callback(${JcefBridge.jsString(message)})")
     }
 
-    private fun onLumo(): Boolean = ClaudeSettings.getInstance(project).provider.usesLumo
+    private fun onLumo(): Boolean = session.provider.usesLumo
 
     private fun pushAuthState(step: String, url: String? = null, message: String? = null) {
         val payload = buildJsonObject {

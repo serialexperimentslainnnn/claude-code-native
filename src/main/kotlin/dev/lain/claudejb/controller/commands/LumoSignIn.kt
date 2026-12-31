@@ -8,6 +8,7 @@ import dev.lain.claudejb.controller.process.lumo.LumoAuth
 import dev.lain.claudejb.controller.process.lumo.LumoVault
 import dev.lain.claudejb.controller.process.lumo.LumoVault.Harvest
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.model.settings.env.resolveEnv
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -22,7 +23,7 @@ internal class LumoSignIn(
 ) {
 
     constructor(project: Project, state: (String, String?, String?) -> Unit, signedIn: () -> Unit) :
-        this({ System.getenv() + ClaudeSettings.getInstance(project).resolveEnv() }, state, signedIn)
+        this({ System.getenv() + ClaudeSettings.getInstance(project).resolveEnv(Provider.LUMO) }, state, signedIn)
 
     private val attempt = AtomicInteger()
 

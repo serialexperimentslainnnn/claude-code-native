@@ -29,13 +29,10 @@ data class LaunchOptions(
     val lumoBackend: String = "",
 ) {
 
-    fun on(settings: ClaudeSettings): LaunchOptions = copy(
-        provider = settings.provider.id,
-        lumoBackend = if (settings.provider.usesLumo) LumoPrefs.backend.id else "",
+    fun on(target: Provider): LaunchOptions = copy(
+        provider = target.id,
+        lumoBackend = if (target.usesLumo) LumoPrefs.backend.id else "",
     )
-
-    fun agentDiffers(other: LaunchOptions): Boolean =
-        provider.isNotEmpty() && Provider.fromId(provider).usesLumo != Provider.fromId(other.provider).usesLumo
 
     fun relaunchDiffers(other: LaunchOptions): Boolean = argvOnly() != other.argvOnly()
 
@@ -54,13 +51,17 @@ data class LaunchOptions(
 
         private const val LUMO_MODELS = "lumo"
 
-        private fun modelFor(settings: ClaudeSettings): String? = settings.state.model
-            .takeIf { it.isNotBlank() && (settings.provider.usesLumo || !it.startsWith(LUMO_MODELS)) }
+        private fun modelFor(settings: ClaudeSettings, provider: Provider): String? =
+            if (provider.usesLumo) {
+                LumoPrefs.model.ifBlank { null }
+            } else {
+                settings.state.model.takeIf { it.isNotBlank() && !it.startsWith(LUMO_MODELS) }
+            }
 
-        fun from(settings: ClaudeSettings): LaunchOptions {
+        fun from(settings: ClaudeSettings, provider: Provider = settings.provider): LaunchOptions {
             val s = settings.state
             return LaunchOptions(
-                model = modelFor(settings),
+                model = modelFor(settings, provider),
                 effort = s.effort.ifBlank { null },
                 permissionMode = s.permissionMode.ifBlank { "default" },
                 thinkingTokens = s.thinkingTokens.takeIf { it > 0 },
@@ -77,7 +78,7 @@ data class LaunchOptions(
                 addDirs = settings.addDirs,
                 betas = settings.betas,
                 strictMcpConfig = settings.strictMcpConfig,
-            ).on(settings)
+            ).on(provider)
         }
     }
 }

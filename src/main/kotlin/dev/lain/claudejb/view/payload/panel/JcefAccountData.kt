@@ -5,7 +5,6 @@ import dev.lain.claudejb.controller.process.auth.AuthCli
 import dev.lain.claudejb.controller.process.credentials.CredentialsVault
 import dev.lain.claudejb.controller.session.ClaudeSession
 import dev.lain.claudejb.model.protocol.models.AccountInfo
-import dev.lain.claudejb.model.settings.ClaudeSettings
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -13,7 +12,7 @@ import kotlinx.serialization.json.put
 internal object JcefAccountData {
 
     fun accountJson(session: ClaudeSession): JsonObject? =
-        if (ClaudeSettings.getInstance(session.project).provider.usesLumo) {
+        if (session.provider.usesLumo) {
             lumoAccountJson(session.catalog.account)
         } else {
             accountJson(

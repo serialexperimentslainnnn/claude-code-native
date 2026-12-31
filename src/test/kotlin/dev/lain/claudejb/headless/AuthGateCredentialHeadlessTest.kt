@@ -18,6 +18,7 @@ class AuthGateCredentialHeadlessTest : BasePlatformTestCase() {
 
     private fun gate() = AuthGate(
         project = project,
+        provider = { settings.provider },
         signInInProgress = { false },
         launchEnv = { emptyMap() },
         onProbed = {},

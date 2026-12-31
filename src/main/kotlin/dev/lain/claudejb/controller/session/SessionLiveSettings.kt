@@ -12,6 +12,7 @@ import dev.lain.claudejb.model.session.launch.SessionLauncher
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.LaunchDefaults
+import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.util.PluginIdentity
 
@@ -27,13 +28,17 @@ class SessionLiveSettings(
         val resolved = resolve(value)
         val previous = session.launch.model
         session.launch = session.launch.copy(model = resolved)
-        if (persist) ClaudeSettings.getInstance(project).update { it.model = value.orEmpty() }
+        if (persist) storeModel(value.orEmpty())
         if (session.isRunning()) {
             session.controlClient.send({ id -> ControlProtocol.setModelRequest(id, resolved) }) { res ->
                 if (!res.success) edt { revertModel(previous, resolved, res.error) }
             }
         }
         fireState()
+    }
+
+    private fun storeModel(model: String) {
+        if (session.provider.usesLumo) LumoPrefs.model = model else ClaudeSettings.getInstance(project).update { it.model = model }
     }
 
     private fun revertModel(previous: String?, attempted: String?, error: String?) {
@@ -64,16 +69,16 @@ class SessionLiveSettings(
 
     fun changeProvider(target: Provider) {
         val settings = ClaudeSettings.getInstance(project)
-        if (target == settings.provider) return
+        val current = session.provider
+        if (target == current) return
         if (target.requiresApiKey && settings.getProviderApiKey(target).isBlank()) {
             notifyConfigureProviderKey(target)
             return
         }
-        val sameAgent = settings.provider.usesLumo == target.usesLumo
         settings.update { it.provider = target.id }
         session.lifecycle.cachedEnv = null
-        val next = session.launch.on(settings)
-        if (!sameAgent) return switchAgent(next.copy(model = LaunchOptions.from(settings).model))
+        val next = session.launch.on(target)
+        if (current.usesLumo != target.usesLumo) return switchAgent(next.copy(model = LaunchOptions.from(settings, target).model))
         session.launch = next
         fireState()
         if (session.isRunning()) {
@@ -125,12 +130,14 @@ class SessionLiveSettings(
         }
     }
 
-    fun adopt(next: LaunchOptions) {
+    fun adoptStored() = adopt(LaunchOptions.from(ClaudeSettings.getInstance(project), session.provider))
+
+    private fun adopt(next: LaunchOptions) {
         val before = session.launch
-        if (before.agentDiffers(next)) return switchAgent(next)
         val relaunch = before.relaunchDiffers(next)
         val thinkingChanged = before.thinkingTokens != next.thinkingTokens
-        if (resolve(before.model) != resolve(next.model)) changeModel(next.model, persist = false)
+        val model = next.model ?: before.model.takeIf { session.provider.usesLumo }
+        if (resolve(before.model) != resolve(model)) changeModel(model, persist = false)
         if (before.effort != next.effort) changeEffort(next.effort, persist = false)
         if (before.permissionMode != next.permissionMode) changePermissionMode(next.permissionMode)
         changeThinkingTokens(next.thinkingTokens, persist = false)
@@ -141,6 +148,7 @@ class SessionLiveSettings(
             permissionMode = live.permissionMode,
             thinkingTokens = live.thinkingTokens,
             sessionId = live.sessionId,
+            fork = live.fork,
         )
         fireState()
         if (relaunch && !thinkingChanged && session.isRunning()) {

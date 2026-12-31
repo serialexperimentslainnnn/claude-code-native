@@ -5,7 +5,6 @@ import dev.lain.claudejb.controller.session.control.PlanInfo
 import dev.lain.claudejb.model.protocol.models.UsageReport
 import dev.lain.claudejb.model.protocol.parse.afterResets
 import dev.lain.claudejb.model.protocol.parse.mergedOver
-import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.rpc.PagePush
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,7 +17,7 @@ internal class SessionFeed(
 ) {
 
     var usage: UsageReport? = null
-        get() = field.takeUnless { ClaudeSettings.getInstance(session.project).provider.usesLumo }
+        get() = field.takeUnless { session.provider.usesLumo }
         private set
     private var askedAt = 0L
 

@@ -11,6 +11,8 @@ import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.util.concurrency.AppExecutorUtil
 import dev.lain.claudejb.controller.session.ChatSessionManager
 import dev.lain.claudejb.controller.session.ClaudeSession
+import dev.lain.claudejb.controller.session.control.LumoSessions
+import dev.lain.claudejb.controller.session.history.OpenChat
 import dev.lain.claudejb.controller.session.history.SessionHistory
 import dev.lain.claudejb.model.session.history.SessionListing
 import dev.lain.claudejb.model.session.history.SessionStore
@@ -19,6 +21,7 @@ import dev.lain.claudejb.model.session.history.SessionTranscriptReader
 import dev.lain.claudejb.model.session.transcript.EntryDTO
 import dev.lain.claudejb.model.session.transcript.SessionRef
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
 import dev.lain.claudejb.util.PluginIdentity
 import dev.lain.claudejb.util.edt
 import dev.lain.claudejb.view.window.ChatRegistry
@@ -48,29 +51,33 @@ internal class TabSessionCommands(
                 edt(project) { if (registry.isEmpty()) openChat(manager.create()) }
                 return@thenAcceptAsync
             }
-            val ids = SessionHistory.getInstance(project).openSessions()
+            val chats = SessionHistory.getInstance(project).openSessions()
                 .distinct()
-                .filter { SessionStore.exists(it) }
-                .ifEmpty { listOfNotNull(SessionListing.list(project).firstOrNull()?.sessionId) }
-            if (ids.isEmpty()) {
+                .map(OpenChat::parse)
+                .filter { it.provider?.usesLumo == true || SessionStore.exists(it.id) }
+                .ifEmpty { listOfNotNull(SessionListing.list(project).firstOrNull()?.let { OpenChat(it.sessionId, null) }) }
+            if (chats.isEmpty()) {
                 edt(project) { if (registry.isEmpty()) openChat(manager.create()) }
                 return@thenAcceptAsync
             }
-            ids.forEachIndexed { index, id ->
-                val title = SessionTitleReader.readTitle(id)
-                val entries = SessionTranscriptReader.readEntries(id, SessionTranscriptReader.DEFAULT_RESTORE_CAP, project.basePath)
-                edt(project) { restore(manager, id, title, entries, select = !quiet && index == ids.lastIndex) }
+            chats.forEachIndexed { index, chat ->
+                val title = SessionTitleReader.readTitle(chat.id)
+                val entries = SessionTranscriptReader.readEntries(chat.id, SessionTranscriptReader.DEFAULT_RESTORE_CAP, project.basePath)
+                edt(project) { restore(manager, chat, title, entries, select = !quiet && index == chats.lastIndex) }
             }
         }, AppExecutorUtil.getAppExecutorService())
     }
 
-    private fun restore(manager: ChatSessionManager, id: String, title: String?, entries: List<EntryDTO>, select: Boolean) {
-        if (opened(id) != null) return
+    private fun restore(manager: ChatSessionManager, chat: OpenChat, title: String?, entries: List<EntryDTO>, select: Boolean) {
+        if (opened(chat.id) != null) return
         val s = manager.create()
         s.title = title ?: s.title
-        s.persistence.restore(id, entries)
+        s.persistence.restore(chat.id, entries, provider = chat.provider ?: claudeProvider())
         registry.open(s, select)
     }
+
+    private fun claudeProvider(): Provider =
+        ClaudeSettings.getInstance(project).provider.takeUnless { it.usesLumo } ?: Provider.ANTHROPIC
 
     fun renameActiveSession() {
         val session = activeSession() ?: return
@@ -93,8 +100,10 @@ internal class TabSessionCommands(
             return
         }
         val sourceTitle = source.title
+        val provider = source.provider
+        val shown = if (provider.usesLumo) source.persistence.shown() else null
         ApplicationManager.getApplication().executeOnPooledThread {
-            val entries = SessionTranscriptReader.readEntries(
+            val entries = shown ?: SessionTranscriptReader.readEntries(
                 sourceId,
                 SessionTranscriptReader.DEFAULT_RESTORE_CAP,
                 project.basePath,
@@ -103,16 +112,24 @@ internal class TabSessionCommands(
                 val manager = ChatSessionManager.getInstance(project)
                 val s = manager.create()
                 s.title = "$sourceTitle (fork)"
-                s.persistence.restore(sourceId, entries, fork = true)
+                s.persistence.restore(sourceId, entries, fork = true, provider = provider)
                 openChat(s)
             }
         }
     }
 
     fun openPreviousSession() {
+        val lumo = registry.all().map { it.session }.firstOrNull { it.provider.usesLumo && it.isRunning() }
         ApplicationManager.getApplication().executeOnPooledThread {
             val refs = SessionListing.list(project)
-            ApplicationManager.getApplication().invokeLater({ if (!project.isDisposed) choosePrevious(refs) }, ModalityState.nonModal())
+            ApplicationManager.getApplication().invokeLater({ if (!project.isDisposed) listPrevious(refs, lumo) }, ModalityState.nonModal())
+        }
+    }
+
+    private fun listPrevious(refs: List<SessionRef>, lumo: ClaudeSession?) {
+        if (lumo == null) return choosePrevious(refs)
+        lumo.queries.ask(LumoSessions.ASK) { listed ->
+            choosePrevious((refs + listed.orEmpty()).sortedByDescending { it.lastModified })
         }
     }
 
@@ -143,7 +160,7 @@ internal class TabSessionCommands(
                 if (revealOpened(ref.sessionId)) return@edt
                 val s = ChatSessionManager.getInstance(project).create()
                 s.title = ref.title
-                s.persistence.restore(ref.sessionId, entries)
+                s.persistence.restore(ref.sessionId, entries, provider = ref.provider ?: claudeProvider())
                 openChat(s)
             }
         }
@@ -174,6 +191,7 @@ internal class TabSessionCommands(
         ) {
             value ?: return
             val parts = buildList {
+                value.provider?.takeIf { it.usesLumo }?.let { add(it.agentName) }
                 value.gitBranch?.let { add(escapeHtml(it)) }
                 value.createdAt?.let { add(escapeHtml(formatCreatedAt(it))) }
                 value.firstPrompt?.let { add(escapeHtml(truncate(it.replace('\n', ' '), PROMPT_PREVIEW_MAX))) }

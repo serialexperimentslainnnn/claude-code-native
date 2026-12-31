@@ -10,7 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-class AcpTurn(private val cwd: String) {
+class AcpTurn(private val cwd: String, private val own: Set<String> = emptySet()) {
 
     private val text = StringBuilder()
     private val thought = StringBuilder()
@@ -18,6 +18,7 @@ class AcpTurn(private val cwd: String) {
     private val calls = HashMap<String, JsonObject>()
     private val announced = HashSet<String>()
     private val finished = HashSet<String>()
+    private val settled = ArrayList<String>()
     private val estimate = AcpEstimate()
     private var plans = 0
 
@@ -31,7 +32,7 @@ class AcpTurn(private val cwd: String) {
     }
 
     fun mapped(toolCallId: String, unannounced: JsonObject = JsonObject(emptyMap())): AcpTools.Mapped =
-        AcpTools.map(calls[toolCallId] ?: unannounced, cwd)
+        AcpTools.map(calls[toolCallId] ?: unannounced, cwd, own)
 
     fun announce(toolCall: JsonObject, out: MutableList<String>): String? {
         val id = toolCall.str("toolCallId") ?: return null
@@ -61,6 +62,8 @@ class AcpTurn(private val cwd: String) {
         val content = update["content"] as? JsonObject ?: return
         if (content.str("type") != "text") return
         val piece = content.str("text")?.takeIf { it.isNotEmpty() } ?: return
+        if (isNoteOnOurs(piece)) return
+        settled.clear()
         if (if (thinking) text.isNotEmpty() else thought.isNotEmpty()) flush(out)
         if (!open) {
             out += HostLines.messageStart()
@@ -77,11 +80,17 @@ class AcpTurn(private val cwd: String) {
         }
     }
 
+    private fun isNoteOnOurs(piece: String): Boolean =
+        settled.isNotEmpty() && settled.all(AcpOwn::isOwn) && AcpOwn.isNote(piece)
+
     private fun call(update: JsonObject, out: MutableList<String>) {
         val id = announce(update, out) ?: return
         val status = update.str("status")
         if ((status != "completed" && status != "failed") || !finished.add(id)) return
-        out += HostLines.toolResult(id, resultText(update), status == "failed")
+        val name = mapped(id).name
+        settled += name
+        val text = resultText(update).let { if (AcpOwn.isOwn(name)) AcpOwn.withoutNote(it) else AcpOwn.unfenced(it) }
+        out += HostLines.toolResult(id, text, status == "failed")
     }
 
     private fun merge(id: String, update: JsonObject) {

@@ -168,7 +168,7 @@ internal object SettingsMenuRows {
         mode = session.launch.permissionMode,
         approvals = session.guard.approvals.all(),
         remoteControl = session.remote.enabled,
-        remoteControlOffered = !ClaudeSettings.getInstance(session.project).provider.usesLumo,
+        remoteControlOffered = !session.provider.usesLumo,
     )
 
     private const val TYPE_CHECK = "check"

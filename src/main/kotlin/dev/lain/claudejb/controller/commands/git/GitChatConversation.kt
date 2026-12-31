@@ -7,10 +7,8 @@ import dev.lain.claudejb.controller.session.ChatSessionManager
 import dev.lain.claudejb.controller.session.ClaudeSession
 import dev.lain.claudejb.controller.session.SessionListener
 import dev.lain.claudejb.model.bridge.JcefBridge
-import dev.lain.claudejb.model.session.launch.LaunchOptions
 import dev.lain.claudejb.model.session.transcript.TranscriptEntry
 import dev.lain.claudejb.model.session.transcript.TranscriptModel
-import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.view.payload.chat.JcefCardPayload
 import dev.lain.claudejb.view.payload.chat.JcefTranscriptPayload
 import java.util.concurrent.CopyOnWriteArrayList
@@ -54,7 +52,7 @@ internal class GitChatConversation(private val project: Project) :
         current()?.let { return it }
         val chat = ChatSessionManager.getInstance(project).gitChatOrCreate()
         current()
-        chat.settings.adopt(LaunchOptions.from(ClaudeSettings.getInstance(project)))
+        chat.settings.adoptStored()
         chat.start()
         broadcast()
         return chat

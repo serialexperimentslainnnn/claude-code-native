@@ -98,7 +98,7 @@ internal class SettingsProviderSection(private val settings: ClaudeSettings) : S
             "<b>Anthropic</b> uses the <code>claude</code> binary's own login. <b>Lumo Code</b> runs the " +
                 "<code>lumo</code> agent with your Proton sign-in, or the optional Lumo API key. Any other provider " +
                 "routes to its Anthropic-compatible endpoint and needs <b>its own issued key</b> — your Anthropic " +
-                "credentials are never reused elsewhere. Keys live in the IDE password safe. Changing the provider " +
-                "restarts the session."
+                "credentials are never reused elsewhere. Keys live in the IDE password safe. New chats start on the " +
+                "provider chosen here; an open chat keeps its own and changes it from its provider menu."
     }
 }

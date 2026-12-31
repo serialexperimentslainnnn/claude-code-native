@@ -22,6 +22,7 @@ import dev.lain.claudejb.model.protocol.models.PermissionDeniedInfo
 import dev.lain.claudejb.model.protocol.models.PluginInstallInfo
 import dev.lain.claudejb.model.protocol.models.PromptSuggestionInfo
 import dev.lain.claudejb.model.protocol.models.ResultMessage
+import dev.lain.claudejb.model.protocol.models.SessionRecalledInfo
 import dev.lain.claudejb.model.protocol.models.SessionStateInfo
 import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.SystemInit
@@ -75,6 +76,7 @@ object ProtocolParser {
             put(subtype) { root -> decode(root, serializer, wrap, "system") }
         }
         typed("init", SystemInit.serializer(), ClaudeEvent::Init)
+        typed("session_recalled", SessionRecalledInfo.serializer(), ClaudeEvent::SessionRecalled)
         typed("task_started", TaskStartedInfo.serializer(), ClaudeEvent::TaskStarted)
         typed("task_progress", TaskProgressInfo.serializer(), ClaudeEvent::TaskProgress)
         typed("task_updated", TaskUpdatedInfo.serializer(), ClaudeEvent::TaskUpdated)

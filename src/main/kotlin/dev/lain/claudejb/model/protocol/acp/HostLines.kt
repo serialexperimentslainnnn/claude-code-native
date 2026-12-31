@@ -1,11 +1,14 @@
 package dev.lain.claudejb.model.protocol.acp
 
+import dev.lain.claudejb.model.protocol.ClaudeJson
+import dev.lain.claudejb.model.protocol.models.RecalledLine
+import dev.lain.claudejb.model.protocol.models.SessionRecalledInfo
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -28,6 +31,15 @@ object HostLines {
         put("subtype", "local_command_output")
         put("content", text)
     }.toString()
+
+    fun recalled(title: String, lines: List<RecalledLine>): String {
+        val info = ClaudeJson.encodeToJsonElement(SessionRecalledInfo.serializer(), SessionRecalledInfo(title, lines))
+        val head = buildJsonObject {
+            put("type", "system")
+            put("subtype", "session_recalled")
+        }
+        return JsonObject(info.jsonObject + head).toString()
+    }
 
     fun commands(commands: JsonArray): String = buildJsonObject {
         put("type", "system")

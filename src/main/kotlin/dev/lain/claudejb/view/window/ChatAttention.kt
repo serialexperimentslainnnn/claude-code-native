@@ -19,10 +19,11 @@ internal class ChatAttention(private val project: Project, private val registry:
         presenter.lastNotified = now
 
         val title = presenter.session.title
+        val agent = presenter.session.provider.agentName
         val text = when (reason) {
-            AttentionReason.PERMISSION -> "Claude needs your approval in \"$title\"."
-            AttentionReason.TURN_DONE -> "Claude finished responding in \"$title\"."
-            AttentionReason.ERROR -> "Claude hit an error in \"$title\"."
+            AttentionReason.PERMISSION -> "$agent needs your approval in \"$title\"."
+            AttentionReason.TURN_DONE -> "$agent finished responding in \"$title\"."
+            AttentionReason.ERROR -> "$agent hit an error in \"$title\"."
             AttentionReason.GUARD_BLOCKED -> "The guard blocked a tool call in \"$title\"."
         }
         NotificationGroupManager.getInstance().getNotificationGroup("Claude Code")

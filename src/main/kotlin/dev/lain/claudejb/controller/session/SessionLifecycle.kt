@@ -45,6 +45,7 @@ class SessionLifecycle(
 
     val auth = AuthGate(
         project = project,
+        provider = { s.provider },
         signInInProgress = { s.login.inProgress },
         launchEnv = { effectiveLaunchEnv() },
         onProbed = { loggedIn ->
@@ -81,7 +82,7 @@ class SessionLifecycle(
             try {
                 val settings = ClaudeSettings.getInstance(project)
                 val binary = gates.admit(settings) ?: return@executeOnPooledThread
-                when (if (settings.provider.usesLumo) LumoGate.credential(settings) else auth.heldCredential(settings)) {
+                when (if (s.provider.usesLumo) LumoGate.credential(settings) else auth.heldCredential(settings)) {
                     Credential.NONE -> edt { onLoginNeeded() }
                     Credential.UNKNOWN -> launchOnceProbed(launchGen, settings, binary, resume)
                     Credential.HELD -> launch(launchGen, settings, binary, resume)
@@ -107,7 +108,8 @@ class SessionLifecycle(
         try {
             auth.absorbExistingLoginOnce()
             val settings = ClaudeSettings.getInstance(project)
-            val binary = AgentBinary.locate(settings)
+            val provider = s.provider
+            val binary = AgentBinary.locate(settings, provider)
             val missing = binary == null
             edt {
                 if (missing && isRunning()) stop()
@@ -117,7 +119,7 @@ class SessionLifecycle(
                 }
             }
             if (binary == null) return
-            AgentBinary.remember(settings, binary)
+            AgentBinary.remember(settings, provider, binary)
             if (isRunning() || starting) return
             if (gates.backoff.exited()) announceGaveUp()
             if (!gates.mayAutoStart()) return
@@ -136,7 +138,7 @@ class SessionLifecycle(
     }
 
     private fun announceGaveUp() = edt {
-        s.transcript.add(Speaker.ERROR, "${ClaudeSettings.getInstance(project).provider.agentName} $GAVE_UP")
+        s.transcript.add(Speaker.ERROR, "${s.provider.agentName} $GAVE_UP")
         fireState()
     }
 
@@ -152,10 +154,10 @@ class SessionLifecycle(
     }
 
     internal fun effectiveLaunchEnv(base: Map<String, String>? = null): Map<String, String> {
-        val env = base ?: ClaudeSettings.getInstance(project).resolveEnv()
         val settings = ClaudeSettings.getInstance(project)
+        val env = base ?: settings.resolveEnv(s.provider)
         val apiKey = settings.anthropicApiKey
-            .takeIf { it.isNotBlank() && settings.provider == Provider.ANTHROPIC && SecretStore.API_KEY !in env }
+            .takeIf { it.isNotBlank() && s.provider == Provider.ANTHROPIC && SecretStore.API_KEY !in env }
         val withSecrets = env +
             SecretStore.envOverlay(env.keys) +
             (apiKey?.let { mapOf(SecretStore.API_KEY to it) } ?: emptyMap())
@@ -163,20 +165,21 @@ class SessionLifecycle(
     }
 
     private fun credentialed(settings: ClaudeSettings): Boolean =
-        if (settings.provider.usesLumo) LumoGate.credential(settings) == Credential.HELD else auth.hasCredential(settings)
+        if (s.provider.usesLumo) LumoGate.credential(settings) == Credential.HELD else auth.hasCredential(settings)
 
     private fun launchOnceProbed(launchGen: Int, settings: ClaudeSettings, binary: File, resume: Boolean) {
         if (auth.hasCredential(settings)) launch(launchGen, settings, binary, resume) else edt { onLoginNeeded() }
     }
 
     private fun launch(launchGen: Int, settings: ClaudeSettings, binary: File, resume: Boolean) {
-        val lumo = settings.provider.usesLumo
+        val provider = s.provider
+        val lumo = provider.usesLumo
         if (!lumo && !auth.renew(binary, settings)) {
             edt { onLoginNeeded() }
             return
         }
         val workDir = project.basePath?.let(::File) ?: File(System.getProperty("user.home"))
-        val base = cachedEnv ?: settings.resolveEnv().also { cachedEnv = it }
+        val base = cachedEnv ?: settings.resolveEnv(provider).also { cachedEnv = it }
         val env = if (lumo) base else effectiveLaunchEnv(base)
         if (!process.spawn(launchGen, binary, workDir, env, resume)) {
             if (launchGen == process.generation && gates.backoff.failed()) announceGaveUp()
@@ -186,7 +189,7 @@ class SessionLifecycle(
         s.catalog.request()
         edt {
             ready = true
-            s.transcript.add(Speaker.SYSTEM, "${settings.provider.agentName} ready.")
+            s.transcript.add(Speaker.SYSTEM, "${provider.agentName} ready.")
             if (lumo) needsLogin = false else auth.probe()
             fireState()
             s.poll.pollQuota()

@@ -24,36 +24,29 @@ internal class BridgeSessionControl(private val presenter: ChatPresenter) {
     fun handle(m: Msg.SessionControl) {
         when (m) {
             is Msg.Vuln -> vuln.handle(m)
-
             is Msg.Navigation -> navigation.handle(m)
-
             is Msg.Onboarding -> presenter.onboarding.handle(m)
-
             Msg.McpRefresh -> presenter.feed.requestMcp()
-
-            is Msg.McpReconnect -> {
-                McpLink.admitReconnect(session.project, m.name)
-                session.queries.reconnectMcp(m.name)
-                presenter.feed.requestMcp()
-            }
-
-            is Msg.McpToggle -> {
-                session.queries.toggleMcp(m.name, m.enabled)
-                presenter.feed.requestMcp()
-            }
-
+            is Msg.McpReconnect -> reconnect(m)
+            is Msg.McpToggle -> toggle(m)
             is Msg.StopTask -> session.queries.stopTask(m.taskId)
-
             is Msg.SetWorkloadWindow -> workloadWindow(m.minutes)
-
             is Msg.GitAction -> gitAction(m)
-
             Msg.NewChat -> presenter.registry.newChat()
-
             Msg.CloseThisChat -> presenter.registry.close(presenter.id)
-
             Msg.OpenGitView -> presenter.showGitView()
         }
+    }
+
+    private fun reconnect(m: Msg.McpReconnect) {
+        McpLink.admitReconnect(session.project, m.name)
+        if (session.provider.usesLumo) session.restart() else session.queries.reconnectMcp(m.name)
+        presenter.feed.requestMcp()
+    }
+
+    private fun toggle(m: Msg.McpToggle) {
+        if (session.provider.usesLumo) session.systemNotice(LUMO_SERVERS) else session.queries.toggleMcp(m.name, m.enabled)
+        presenter.feed.requestMcp()
     }
 
     private fun gitAction(m: Msg.GitAction) {
@@ -69,5 +62,10 @@ internal class BridgeSessionControl(private val presenter: ChatPresenter) {
         }
         ClaudeSettings.getInstance(presenter.project).update { it.workloadWindowMinutes = minutes }
         ChatRegistry.repaintEverywhere(Kind.SESSION)
+    }
+
+    private companion object {
+        const val LUMO_SERVERS = "Lumo Code takes its MCP servers when the chat starts, so one cannot be switched off " +
+            "for a single chat. Remove it from the MCP settings and restart the chat instead."
     }
 }

@@ -49,21 +49,21 @@ class SessionProcess(
         if (launchGen != generation) return false
         val sockets = ideSockets()
         if (launchGen != generation) return false
-        val opts = s.launch.copy(sessionId = s.sessionId, ideSockets = sockets)
+        val opts = s.launch.copy(sessionId = s.sessionId, ideSockets = sockets, provider = s.provider.id)
         val grant = AtomicReference<AdmissionGrant?>()
         val ended: (Int) -> Unit = { code ->
             grant.getAndSet(null)?.withdraw()
             onTerminated(launchGen, code)
         }
-        val settings = ClaudeSettings.getInstance(s.project)
-        val proc = if (settings.provider.usesLumo) {
+        val provider = Provider.fromId(opts.provider)
+        val proc = if (provider.usesLumo) {
             lumo(binary, workDir, env, opts, resume, ended)
         } else {
             ClaudeProcess(
                 binary = binary,
                 workDir = workDir,
                 args = SessionLauncher.buildArgs(opts, resume, SessionLauncher.mcpConfigJson(opts)),
-                nodeOverride = settings.nodePath,
+                nodeOverride = ClaudeSettings.getInstance(s.project).nodePath,
                 extraEnv = env,
                 onEvent = onEvent,
                 onTerminated = ended,
@@ -72,7 +72,7 @@ class SessionProcess(
         val started = runCatching { proc.start() }
         if (started.isFailure) {
             log.warn("Failed to start the agent process", started.exceptionOrNull())
-            s.notifier.error("Failed to start ${settings.provider.agentName}: ${started.exceptionOrNull()?.message ?: "unknown error"}")
+            s.notifier.error("Failed to start ${provider.agentName}: ${started.exceptionOrNull()?.message ?: "unknown error"}")
             return false
         }
         if (!slot.publish(launchGen, proc) { resumedLaunch = resume }) {
@@ -94,7 +94,7 @@ class SessionProcess(
     ): AgentProcess {
         val cwd = workDir.absolutePath
         val account = LumoLogin.emailFor(env[Provider.LUMO_API_KEY])
-        val bridge = AcpBridge(LumoLauncher.acp(opts, cwd, resume, account))
+        val bridge = AcpBridge(LumoLauncher.acp(opts, cwd, resume, account, s.persistence.carried))
         return LumoProcess(binary, workDir, LumoLauncher.args(opts, cwd), bridge, env, onEvent, ended)
     }
 
@@ -125,7 +125,7 @@ class SessionProcess(
                 exitCode != 0 && staleResume -> restartFresh(exitCode)
 
                 exitCode != 0 -> {
-                    val agent = ClaudeSettings.getInstance(s.project).provider.agentName
+                    val agent = s.provider.agentName
                     s.transcript.add(Speaker.ERROR, "$agent exited (code $exitCode).")
                     s.notifier.error("$agent exited unexpectedly (code $exitCode).")
                     fireAttention(AttentionReason.ERROR)

@@ -16,8 +16,8 @@ fun ClaudeSettings.parseEnv(): Map<String, String> =
         .associate { line -> line.substringBefore("=").trim() to line.substringAfter("=").trim() }
         .filterKeys { it.isNotEmpty() }
 
-fun ClaudeSettings.resolveEnv(): Map<String, String> =
-    lumoLoginEnv() + auditedScriptEnv() + parseEnv() + fakeFixtureEnv() + providerEnv() + checkpointEnv()
+fun ClaudeSettings.resolveEnv(provider: Provider): Map<String, String> =
+    lumoLoginEnv(provider) + auditedScriptEnv() + parseEnv() + fakeFixtureEnv() + providerEnv(provider) + checkpointEnv()
 
 private fun ClaudeSettings.auditedScriptEnv(): Map<String, String> {
     val path = state.sourceScript.trim()
@@ -34,15 +34,15 @@ private fun ClaudeSettings.auditedScriptEnv(): Map<String, String> {
     return EnvScriptLoader.load(path)
 }
 
-private fun ClaudeSettings.providerEnv(): Map<String, String> =
-    Provider.launchEnv(provider, getProviderApiKey(provider)) + lumoBackendEnv()
+private fun ClaudeSettings.providerEnv(provider: Provider): Map<String, String> =
+    Provider.launchEnv(provider, getProviderApiKey(provider)) + lumoBackendEnv(provider)
 
-private fun ClaudeSettings.lumoLoginEnv(): Map<String, String> {
+private fun lumoLoginEnv(provider: Provider): Map<String, String> {
     if (!provider.usesLumo || LumoPrefs.backend != LumoBackend.LUMO) return emptyMap()
     return Provider.launchEnv(provider, LumoLogin.apiKey())
 }
 
-private fun ClaudeSettings.lumoBackendEnv(): Map<String, String> {
+private fun ClaudeSettings.lumoBackendEnv(provider: Provider): Map<String, String> {
     if (!provider.usesLumo) return emptyMap()
     val backend = LumoPrefs.backend
     return backend.launchEnv(getLumoBackendKey(backend))

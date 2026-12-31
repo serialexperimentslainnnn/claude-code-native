@@ -86,19 +86,22 @@ class AcpBridgeTest {
     }
 
     @Test
-    fun `a prompt sent before the session exists waits for it and carries the rules once`() {
-        val bridge = AcpBridge(launch)
+    fun `a prompt sent before the session exists waits for it and carries the context after the text`() {
+        val bridge = AcpBridge(launch.copy(rules = "RULES"))
         bridge.open()
         assertTrue(bridge.fromHost(ControlProtocol.userMessage("hi")).agent.isEmpty())
         bridge.fromAgent(reply(1, "{}"))
         bridge.fromAgent(reply(2, """{"sessionId":"s1","configOptions":$options}"""))
         val prompt = obj(bridge.fromAgent(reply(3, "{}")).agent.single())
         assertEquals("session/prompt", prompt.str("method"))
-        val blocks = (prompt["params"] as JsonObject)["prompt"] as JsonArray
-        assertEquals(listOf("IDE RULES", "hi"), blocks.map { (it as JsonObject).str("text") })
-        val again = obj(bridge.fromHost(ControlProtocol.userMessage("next")).agent.single())
-        assertEquals(1, ((again["params"] as JsonObject)["prompt"] as JsonArray).size)
+        assertEquals(listOf("hi", "\n\n<plugin-context>\nIDE RULES\n</plugin-context>"), texts(prompt))
+        assertTrue(bridge.fromHost(ControlProtocol.userMessage("next")).agent.isEmpty())
+        val done = bridge.fromAgent(reply(4, """{"stopReason":"end_turn"}"""))
+        assertEquals(listOf("next", "\n\n<plugin-context>\nRULES\n</plugin-context>"), texts(obj(done.agent.single())))
     }
+
+    private fun texts(prompt: JsonObject): List<String?> =
+        ((prompt["params"] as JsonObject)["prompt"] as JsonArray).map { (it as JsonObject).str("text") }
 
     @Test
     fun `streamed text arrives as deltas and closes as one assistant message`() {
