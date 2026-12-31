@@ -68,6 +68,7 @@ class LoginCoordinatorHeadlessTest : BasePlatformTestCase() {
             { ApplicationManager.getApplication().invokeLater(it) },
             SessionNotifier(project),
             { restarts++ },
+            { settings.provider },
         ) { binary, mode, loginUi, host ->
             LoginAttempt(project, { ApplicationManager.getApplication().invokeLater(it) }, binary, mode, loginUi, host) { _, _, _ ->
                 ScriptedPty().also { ptys += it }

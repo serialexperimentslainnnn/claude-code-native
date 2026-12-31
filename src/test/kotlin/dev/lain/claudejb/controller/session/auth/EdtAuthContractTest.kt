@@ -122,7 +122,7 @@ class EdtAuthContractTest {
 
         val SPAWN_DOORS = listOf("AuthCli.", "ClaudeBinaryLocator.")
 
-        const val LAUNCH_ENV = "resolveEnv()"
+        const val LAUNCH_ENV = "resolveEnv("
         const val SCRIPT_GUARD = "sourceScript"
         const val POOLED = "executeOnPooledThread"
 

@@ -22,7 +22,7 @@ class SignInCompletion(
 
     fun complete(binary: File, done: (Boolean, String) -> Unit) {
         ApplicationManager.getApplication().executeOnPooledThread {
-            val env = ClaudeSettings.getInstance(project).resolveEnv()
+            val env = ClaudeSettings.getInstance(project).resolveEnv(Provider.ANTHROPIC)
             val verified = AuthCli.status(binary, env)?.loggedIn == true
             val vaulted = if (verified) {
                 AccountProfile.capture()

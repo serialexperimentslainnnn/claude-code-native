@@ -22,7 +22,7 @@ class AuthGateProbeHeadlessTest : BasePlatformTestCase() {
     private val fakeClaude: String get() = System.getProperty("claudejb.fakeClaude") ?: error("claudejb.fakeClaude is not set")
 
     private fun gate(signingIn: Boolean = false, onProbed: (Boolean) -> Unit = {}) =
-        AuthGate(project, { signingIn }, { emptyMap() }, onProbed)
+        AuthGate(project, { ClaudeSettings.getInstance(project).provider }, { signingIn }, { emptyMap() }, onProbed)
 
     override fun setUp() {
         super.setUp()

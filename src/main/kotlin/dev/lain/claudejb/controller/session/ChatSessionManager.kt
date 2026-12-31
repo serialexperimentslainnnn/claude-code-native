@@ -4,8 +4,9 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import dev.lain.claudejb.controller.session.history.OpenChat
 import dev.lain.claudejb.controller.session.history.SessionHistory
-import dev.lain.claudejb.model.session.launch.LaunchOptions
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -60,28 +61,28 @@ class ChatSessionManager(private val project: Project) : Disposable {
 
     fun activeOrCreate(): ClaudeSession = active ?: create()
 
-    fun adoptSettings() {
-        val next = LaunchOptions.from(ClaudeSettings.getInstance(project))
-        sessions.forEach { it.settings.adopt(next) }
-    }
+    fun adoptSettings() = sessions.forEach { it.settings.adoptStored() }
+
+    fun openChats(): List<String> =
+        sessions.filterNot { it.gitIntegration }.mapNotNull { s -> s.sessionId?.let { OpenChat(it, s.provider).encoded } }
 
     fun remove(session: ClaudeSession) {
         if (!sessions.remove(session)) return
-        session.dispose()
+        Disposer.dispose(session)
         if (active == session) active = sessions.lastOrNull()
         persistOpenTabs()
         fireChanged()
     }
 
     private fun persistOpenTabs() {
-        SessionHistory.getInstance(project)
-            .setOpenSessions(sessions.filterNot { it.gitIntegration }.mapNotNull { it.sessionId })
+        val chats = openChats()
+        ClaudeSettings.persist { if (!project.isDisposed) SessionHistory.getInstance(project).setOpenSessions(chats) }
     }
 
     private fun fireChanged() = listeners.forEach { it() }
 
     override fun dispose() {
-        sessions.forEach { it.dispose() }
+        sessions.forEach { Disposer.dispose(it) }
         sessions.clear()
     }
 

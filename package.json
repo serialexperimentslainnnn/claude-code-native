@@ -10,23 +10,25 @@
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && vitest run",
     "test:watch": "vitest",
+    "bench": "npm run build && vitest run --mode bench",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"src/main/resources/jcef/**/*.{js,css,html}\" \"src/main/ts/**/*.ts\" \"src/test/frontend/**/*.js\"",
-    "format:check": "prettier --check \"src/main/resources/jcef/**/*.{js,css,html}\" \"src/main/ts/**/*.ts\" \"src/test/frontend/**/*.js\""
+    "format": "prettier --write \"frontend/src/main/resources/jcef/**/*.{js,css,html}\" \"frontend/src/main/ts/**/*.ts\" \"src/test/frontend/**/*.js\"",
+    "format:check": "prettier --check \"frontend/src/main/resources/jcef/**/*.{js,css,html}\" \"frontend/src/main/ts/**/*.ts\" \"src/test/frontend/**/*.js\""
   },
   "license": "GPL-3.0-only",
   "type": "commonjs",
   "devDependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.223",
-    "@commitlint/cli": "^21.2.1",
-    "@commitlint/config-conventional": "^21.2.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.8.0",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.9.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
     "jsdom": "^29.1.1",
-    "prettier": "^3.9.6",
-    "vitest": "^4.1.10"
+    "prettier": "^3.10.1",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
   }
 }

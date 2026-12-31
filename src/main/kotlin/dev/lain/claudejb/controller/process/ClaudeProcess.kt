@@ -22,10 +22,11 @@ class ClaudeProcess(
     private val onTerminated: (exitCode: Int) -> Unit,
     private val nodeOverride: String? = null,
     private val extraEnv: Map<String, String> = emptyMap(),
-) {
+) : AgentProcess {
     private val log = thisLogger()
-    private val writeLock = Any()
-    private val stdoutBuffer = StringBuilder()
+    private val stdout = LineBuffer(MAX_LINE_LENGTH) {
+        log.warn("Dropping oversized claude stdout line ($it bytes > $MAX_LINE_LENGTH cap, no newline)")
+    }
     private var stderrLines = 0
 
     private companion object {
@@ -37,7 +38,10 @@ class ClaudeProcess(
     @Volatile
     private var handler: KillableProcessHandler? = null
 
-    fun start() {
+    @Volatile
+    private var stdin: StdinChannel? = null
+
+    override fun start() {
         LogRedaction.remember(extraEnv)
         val nodeScript = ClaudeBinaryLocator.resolveNodeScript(binary)
         val commandLine = (
@@ -69,6 +73,7 @@ class ClaudeProcess(
                 onTerminated(event.exitCode)
             }
         })
+        stdin = StdinChannel(processHandler.processInput)
         handler = processHandler
         processHandler.startNotify()
         log.info("claude started: ${binary.name} (${args.size} args)")
@@ -86,23 +91,7 @@ class ClaudeProcess(
 
     @Suppress("TooGenericExceptionCaught")
     private fun consumeStdout(text: String) {
-        val lines = ArrayList<String>()
-        synchronized(stdoutBuffer) {
-            stdoutBuffer.append(text)
-            var start = 0
-            var newline = stdoutBuffer.indexOf("\n", start)
-            while (newline >= 0) {
-                lines.add(stdoutBuffer.substring(start, newline))
-                start = newline + 1
-                newline = stdoutBuffer.indexOf("\n", start)
-            }
-            if (start > 0) stdoutBuffer.delete(0, start)
-            if (stdoutBuffer.length > MAX_LINE_LENGTH) {
-                log.warn("Dropping oversized claude stdout line (${stdoutBuffer.length} bytes > $MAX_LINE_LENGTH cap, no newline)")
-                stdoutBuffer.setLength(0)
-            }
-        }
-        for (line in lines) {
+        for (line in stdout.feed(text)) {
             try {
                 ProtocolParser.parse(line).forEach(onEvent)
             } catch (e: Exception) {
@@ -111,26 +100,20 @@ class ClaudeProcess(
         }
     }
 
-    fun writeLine(line: String): Boolean {
-        val stream = handler?.processInput ?: run {
+    override fun writeLine(line: String): Boolean {
+        val channel = stdin?.takeIf { handler != null && it.isOpen } ?: run {
             log.warn("Dropping a ${line.length}-char line to dead claude stdin")
             return false
         }
-        return runCatching {
-            synchronized(writeLock) {
-                stream.write(line.toByteArray(StandardCharsets.UTF_8))
-                stream.write('\n'.code)
-                stream.flush()
-            }
-        }.onFailure { log.warn("Could not write to claude stdin; the process is gone or its pipe is closed", it) }
-            .isSuccess
+        return channel.offer(line)
     }
 
-    fun isRunning(): Boolean = handler?.let { !it.isProcessTerminated } ?: false
+    override fun isRunning(): Boolean = handler?.let { !it.isProcessTerminated } ?: false
 
-    fun terminate() {
+    override fun terminate() {
         val dying = handler ?: return
         handler = null
+        stdin?.seal()
         val submitted = runCatching {
             ApplicationManager.getApplication().executeOnPooledThread { endProcess(dying) }
         }
@@ -140,8 +123,9 @@ class ClaudeProcess(
         }
     }
 
+    @Suppress("UNNECESSARY_SAFE_CALL")
     private fun endProcess(dying: KillableProcessHandler) {
-        runCatching { synchronized(writeLock) { dying.processInput?.close() } }
         dying.destroyProcess()
+        runCatching { dying.processInput?.close() }
     }
 }

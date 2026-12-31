@@ -6,12 +6,16 @@ import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.Panel
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.view.settings.SettingsSection
 
 internal class SettingsExecutableSection : SettingsSection {
 
     private val claudePathField = JBTextField().apply {
         emptyText.text = "Auto-detect (leave blank unless 'claude' is in a custom location)"
+    }
+    private val lumoPathField = JBTextField().apply {
+        emptyText.text = "Auto-detect (leave blank unless 'lumo' is in a custom location)"
     }
     private val nodePathField = JBTextField().apply {
         emptyText.text = "Auto-detect (set only if Node is in a custom dir not on PATH — Windows npm installs)"
@@ -26,6 +30,7 @@ internal class SettingsExecutableSection : SettingsSection {
     override fun addTo(panel: Panel) {
         panel.group("Executables") {
             row("claude executable path:") { cell(claudePathField).align(AlignX.FILL) }
+            row("lumo executable path:") { cell(lumoPathField).align(AlignX.FILL) }
             row("node executable path:") { cell(nodePathField).align(AlignX.FILL) }
             row("Source script:") { cell(sourceScriptField).align(AlignX.FILL) }
                 .rowComment(SOURCE_SCRIPT_NOTE, MAX_LINE_LENGTH_WORD_WRAP)
@@ -36,6 +41,7 @@ internal class SettingsExecutableSection : SettingsSection {
 
     override fun reset(s: ClaudeSettings.State) {
         claudePathField.text = s.claudePath
+        lumoPathField.text = LumoPrefs.path
         nodePathField.text = s.nodePath
         sourceScriptField.text = s.sourceScript
         envVarsArea.text = s.envVars
@@ -43,6 +49,7 @@ internal class SettingsExecutableSection : SettingsSection {
 
     override fun apply(s: ClaudeSettings.State) {
         s.claudePath = claudePathField.text.trim()
+        LumoPrefs.path = lumoPathField.text.trim()
         s.nodePath = nodePathField.text.trim()
         s.sourceScript = sourceScriptField.text.trim()
         s.envVars = envVarsArea.text
@@ -50,6 +57,7 @@ internal class SettingsExecutableSection : SettingsSection {
 
     override fun changedFields(s: ClaudeSettings.State): List<Boolean> = listOf(
         claudePathField.text.trim() != s.claudePath,
+        lumoPathField.text.trim() != LumoPrefs.path,
         nodePathField.text.trim() != s.nodePath,
         sourceScriptField.text.trim() != s.sourceScript,
         envVarsArea.text != s.envVars,

@@ -13,6 +13,7 @@ import dev.lain.claudejb.model.protocol.models.PermissionDeniedInfo
 import dev.lain.claudejb.model.protocol.models.PersistedFile
 import dev.lain.claudejb.model.protocol.models.PluginInstallInfo
 import dev.lain.claudejb.model.protocol.models.RecalledMemory
+import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.WorkerShuttingDownInfo
 import dev.lain.claudejb.model.session.transcript.Speaker
 import dev.lain.claudejb.util.PluginLog
@@ -112,6 +113,22 @@ class NoticeNarratorTest {
         narrator.onNotice(ClaudeEvent.Informational(InformationalInfo(content = "stop", level = "info", preventContinuation = true)))
         narrator.onNotice(ClaudeEvent.Informational(InformationalInfo(content = " ", level = "warning")))
         assertEquals(listOf("Warning: careful", "try this", "stop"), notices)
+    }
+
+    @Test
+    fun `lost session writes name the cause and what was not saved`() {
+        narrator.onNotice(ClaudeEvent.SessionWritesLost(SessionWritesLostInfo("ENOSPC", listOf("transcript", "global_config"))))
+        narrator.onNotice(ClaudeEvent.SessionWritesLost(SessionWritesLostInfo("EDQUOT", listOf("global_config"))))
+        narrator.onNotice(ClaudeEvent.SessionWritesLost(SessionWritesLostInfo("EIO", listOf("transcript"))))
+        assertEquals(
+            listOf(
+                "Warning: the disk is full, so part of the session transcript was not saved. A resumed chat may miss messages.",
+                "Warning: the disk is full, so changes to ~/.claude.json were not saved.",
+                "Warning: the disk quota is used up, so changes to ~/.claude.json were not saved.",
+                "Warning: writing to disk failed, so part of the session transcript was not saved. A resumed chat may miss messages.",
+            ),
+            notices,
+        )
     }
 
     @Test

@@ -4,6 +4,138 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.5.0] — 2026-10-02
+
+**The chat works in Remote Development.** The plugin is split into a frontend, drawn where the UI runs, and a
+backend, beside the project, joined by the platform's RPC. **This release needs IntelliJ Platform 2026.2
+(build 262.8665.258) or newer.** On 2025.3.1 or 2026.1 stay on 6.0.1, or update the IDE.
+
+### Added
+- **Remote Development.** The plugin is a split plugin with three content modules: `dev.lain.claudejb.shared`
+  holds the RPC chat contract (`ChatApi`); `dev.lain.claudejb.frontend` the tool window, the embedded browser,
+  the page serving and the theme, and loads where the UI runs — JetBrains Client in Remote Development;
+  `dev.lain.claudejb.backend` the sessions, the MCP servers, the guard, the settings, Git and the diffs, and
+  loads on the host. The page talks to the backend over the platform's RPC. A local IDE, Remote Development
+  and the Code With Me host take one code path: no mode detection, no port forwarding. The plugin is installed
+  on the host and on the client; the client gets its copy from the Marketplace through plugin sync.
+- **Code With Me, for the host.** The host's chat works as in a local IDE. Guests get no chat: JetBrains is
+  retiring Code With Me, and 2026.1 was the last release with official support.
+- **Optional modules for the IDE plugins the tools reach** — Git, GitHub, Java, Terminal, IntelliLang,
+  Database, line bookmarks and, on 2026.3, the Problems view. Each loads only when its plugin is present.
+- **The README and the plugin page recommend
+  [Claude Code Native — Skills and Settings](https://github.com/serialexperimentslainnnn/claude-code-native-skills-and-settings)**,
+  the `~/.claude` configuration that tells Claude how to use the IDE's tools and keeps it using them.
+
+- **Lumo Code as a provider.** Choose *Lumo Code* and the chat runs Proton's `lumo` agent over the Agent Client
+  Protocol (`lumo acp`). The agent is found on its own (`~/.local/bin`, `PATH`, or the path in Settings ▸
+  Executables). When it is missing, the chat shows its own install screen with Proton's official installer; when
+  there is no Proton session, its own sign-in screen runs `lumo login`, opens the browser and finishes once Proton
+  confirms. The session is kept in the IDE password safe, never in a plain file, and a login made in a terminal is
+  moved there too; the agent receives only a key, as `LUMO_API_KEY`, so chats do not sync to the Proton account.
+  Signing out revokes the session at Proton. An optional Lumo API key is stored the same way. Context usage is what
+  Lumo reports; output and reasoning tokens are estimates marked `~`. **Every chat tab keeps its own
+  provider**: the provider menu of a chat changes that chat alone, the provider in Settings is the one new chats
+  start on, and a restored tab comes back on the one it had. A restored Lumo chat shows the conversation Lumo
+  replays, *Open Previous Session* lists Lumo's conversations beside Claude's, a fork starts a Lumo conversation
+  of its own that carries what was said, a rename reaches Lumo as `/rename`, a side question is sent as a
+  prompt, and a message sent while Lumo is working waits its turn. Lumo keeps its own model, apart from
+  Claude's. Settings ▸
+  Lumo Code picks the model backend `lumo` answers through — Lumo, or Anthropic, OpenAI and OpenRouter with a
+  key you bring, or a local Ollama or LM Studio — and the key reaches `lumo` only as `LUMO_PROVIDER` plus that
+  provider's own variable. The chat is branded after the agent: with Lumo the composer asks Lumo, answers are
+  signed Lumo, and the account card shows what Lumo reported and nothing from the Claude login. The model
+  menu lists Lumo's models and the IDE servers are handed to it as MCP servers, named to it as the plugin's own:
+  their calls are asked, granted and drawn as the same `code ▸ …` cards as Claude's, and the untrusted-content
+  note Lumo shows under every MCP result is not drawn for them. From Lumo Code 0.6.10 the plugin's instructions
+  go into Lumo's system prompt, so a resumed chat has them too; an earlier Lumo gets them with the first
+  message. Lumo has no quota bars, no Remote Control, no
+  *Review This Session's Changes* and no switch to turn one MCP server off for a single chat; *Reconnect*
+  restarts the chat, and *Restore* on an edit reverts from the plugin's snapshot. Lumo always runs in its `ask` or
+  `plan` mode, and every permission it asks for is judged by the guard; *accept edits* and *bypass permissions*
+  are applied by the plugin, as for Claude. Lumo does not ask to read or search inside the project, to use an MCP
+  tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. A grant is always
+  a one-time allow, *Always allow* covers a Lumo tool only when it is provably the built-in it resembles, and an
+  edited input is refused, since Lumo would run the original.
+- **A warning when the CLI could not save the session.** `session_writes_lost` says whether the disk or its
+  quota was full, and whether the transcript or `~/.claude.json` lost changes.
+
+### Changed
+- **The floor is 2026.2 (build 262.8665.258); the range runs to 263.\*.** 2025.3 and 2026.1 are no longer
+  supported: the RPC API the split rests on is internal there, and the plugin uses no internal API.
+- **Protocol baseline advanced to `claude` 2.1.358 / SDK 0.3.358.** `./gradlew checkDrift` green; the surface
+  gained `session_writes_lost`, and the host-sent `get_task_output`, `mcp_read_resource` and
+  `set_has_subscribers` are triaged as not ours to answer.
+- **Streaming no longer re-renders the whole message every 30 ms.** Assistant deltas arrive on a coalescing
+  drain and are appended; running rows and live tool output are patched in place.
+- **Lighter on the IDE.** The VFS is refreshed only after tools that write, not after every MCP call; live tool
+  output is coalesced and edits are diffed off the EDT; prompts are written to the CLI off the EDT; the page is
+  assembled once per IDE as one script; restoring a chat reads its transcript from the end; agent transcripts
+  are tailed from their last offset; background-task output is kept in a ring; the quota is polled every 3 s
+  and at each message boundary; the MCP helper JVMs start small.
+- **Smaller MCP answers.** `read_file` splits its budget between the files of a batch; `search_text` and
+  `project_problems` group by file; every `max` a tool takes has a ceiling; commit rows are abbreviated and
+  working-tree diffs built file by file; the services listing is trimmed.
+- **`project_problems` and `problems_view` are offered only where the IDE lets a plugin read the Problems
+  view.** On 2026.3, where the Problems view is its own plugin, they reach it through that plugin's modules.
+- **`plugins` says that parts of the IDE shipped as modules, such as IntelliLang, are not listed**, so an
+  absent entry is not read as a missing feature.
+- **A `run ▸ shell` card shows its command as its own code block**, first and visible while the card is
+  collapsed, whose Copy copies the command alone; the call's other arguments are a block apart. A restored
+  session draws it the same way.
+- **Libraries.** DOMPurify 3.4.16, highlight.js 11.12.0, marked 18.0.14. Build: Kotlin 2.4, a JDK 25
+  toolchain, Gradle 9.7.1, IntelliJ Platform Gradle Plugin 2.19.0, detekt 2.0.0-alpha.6, Spotless 8.10.2,
+  JUnit 6.1.3. kotlinx-serialization is no longer bundled; the platform's copy is used. The npm toolchain
+  stays on its locked versions.
+
+### Fixed
+- **The trust dialog no longer reappears every 3 s after *Cancel*,** and **a CLI that crashes on start is no
+  longer respawned forever.** The launch gates run off the EDT and the boot watcher stops on a refusal or a
+  crash.
+- **Closed chat tabs no longer leak memory.** A closed chat is disposed through the Disposer, and open tabs
+  are persisted off the EDT.
+- **The IDE no longer freezes when `claude` stops reading its input.** Every line to its stdin goes through one
+  writer thread per process, so a full pipe no longer blocks the output reader or the UI thread and cannot
+  deadlock the two processes; the writer refuses a line once the pipe breaks or its backlog passes 64 MiB. A
+  CLI blocked on stdin is ended, and its stdout is scanned once.
+- **Answers stream as they are written.** A streaming entry stays running until its message settles.
+- **A prompt with attachments is no longer lost when the session cannot start.**
+- **One malformed MCP frame no longer takes an MCP server down**, frame headers are bounded, and the bridge's
+  reply thread stays alive.
+- **`run_configuration` reports the exit code of the run it started.**
+- **Batches no longer half-apply.** Every call and every batch item gets an answer whatever the tool throws,
+  and folded batch results settle clean items as successes.
+- **A control request always completes**, even on a malformed reply or a long run.
+- **Unified diffs count their context lines and merge overlapping hunks.**
+- **Shell processes and finished jobs are released**, and each line of a run's output tail is capped.
+- **A prompted Git action is released when no turn starts.**
+- **The environment script is sourced with the POSIX shell.**
+- **The vulnerability database download is bounded in time and size.**
+- **The chat page works from the keyboard and with a screen reader.** Tool cards have a keyboard toggle and
+  no endless animation; menus, the attach menu and the buttons are reachable and operable; the composer
+  toggles expose their state with `aria-pressed`; Enter while an IME is composing no longer sends; focus and
+  current data survive dashboard and tab redraws; a settings row shows as pending until the host confirms it.
+- **Closing the last chat tab shows the new one.**
+- **A trackpad pinch no longer leaves the chat magnified.** The page cancels pinch and ctrl+wheel zoom, and
+  *Reload Chat View* in the tool window's ⋮ menu reloads the page at its normal size, keeping the conversation.
+- **The model menus name the models again.** A catalogue description that carries no model name is no longer
+  shown as one; the label is the display name the CLI sends.
+- **`scratch_create` keeps the name it is given.** A scratch with the same name and another extension no
+  longer makes the IDE number the new one; only an exact match does. The answer carries the language the IDE
+  resolved, or none, instead of an empty string.
+
+### Security
+- **A renewed credential is kept when the keyring refuses the write**, instead of being wiped.
+- **An MCP admission credit is granted only after the spawn succeeds, and it expires.**
+- **The token file rotates with an atomic move.**
+- **An API key is verified before it is approved**, and refused when it cannot be verified.
+- **Guard decisions no longer block the protocol reader**, and the alert list is bounded.
+- **A permission card resolves once and is rebuilt when its content changes**; a cancelled permission is
+  withdrawn in order, behind the decision it cancels.
+- **Each guard alert is announced once.**
+- **Only http(s), `jb://` and relative links are forwarded from the page**, middle clicks included.
+- **The guard's outside-project rule lets the IDE's own scratch folder through, and nothing else there.**
+  Every other rule still judges a scratch file.
+
 ## [6.0.1] — 2026-09-22
 
 ### Fixed

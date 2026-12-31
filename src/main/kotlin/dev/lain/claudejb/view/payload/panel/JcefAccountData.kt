@@ -11,13 +11,29 @@ import kotlinx.serialization.json.put
 
 internal object JcefAccountData {
 
-    fun accountJson(session: ClaudeSession): JsonObject? = accountJson(
-        session.catalog.account,
-        session.lifecycle.auth.status,
-        AuthCli.stored(),
-        CredentialsVault.subscriptionType(),
-        AccountProfile.read(),
-    )
+    fun accountJson(session: ClaudeSession): JsonObject? =
+        if (session.provider.usesLumo) {
+            lumoAccountJson(session.catalog.account)
+        } else {
+            accountJson(
+                session.catalog.account,
+                session.lifecycle.auth.status,
+                AuthCli.stored(),
+                CredentialsVault.subscriptionType(),
+                AccountProfile.read(),
+            )
+        }
+
+    internal fun lumoAccountJson(account: AccountInfo): JsonObject? {
+        if (account.email.isBlank() && account.apiProvider.isBlank()) return null
+        return buildJsonObject {
+            put("email", account.email.ifBlank { null })
+            put("org", null as String?)
+            put("plan", null as String?)
+            put("provider", account.apiProvider.ifBlank { "Lumo" })
+            put("loggedIn", true)
+        }
+    }
 
     internal fun accountJson(
         account: AccountInfo,

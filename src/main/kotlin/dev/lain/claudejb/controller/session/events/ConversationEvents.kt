@@ -41,11 +41,14 @@ class ConversationEvents(
                 s.tokens.foldIntoSession()
                 s.turn.liveThinkingTokens = 0
                 s.reconciler.onMessageBoundary()
+                s.poll.pollQuota()
             }
 
             is ClaudeEvent.LocalCommandOutput -> edt {
                 if (event.content.isNotBlank()) s.transcript.add(Speaker.SYSTEM, event.content)
             }
+
+            is ClaudeEvent.SessionRecalled -> s.persistence.recall(event.info)
 
             is ClaudeEvent.AssistantText -> edt { s.reconciler.finalizeAssistant(event.text, event.parentToolUseId) }
         }
@@ -54,7 +57,9 @@ class ConversationEvents(
     private fun onInit(event: ClaudeEvent.Init) {
         s.sessionId = event.info.sessionId
         s.agentScanner.restoreAdmitted(onTasksReplayed = fireState)
-        s.launch = s.launch.copy(model = s.launch.model ?: event.info.model.ifBlank { null }, fork = false)
+        val reported = event.info.model.ifBlank { null }
+        val model = if (s.provider.usesLumo) reported ?: s.launch.model else s.launch.model ?: reported
+        s.launch = s.launch.copy(model = model, fork = false)
         if (event.info.outputStyle.isNotBlank()) s.catalog.outputStyle = event.info.outputStyle
         val ours = SessionLauncher.binaryPermissionMode(s.launch.permissionMode)
         if (event.info.permissionMode.isNotBlank() && event.info.permissionMode != ours) {

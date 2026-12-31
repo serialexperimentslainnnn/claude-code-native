@@ -18,6 +18,13 @@ class JcefModelLabelTest {
     }
 
     @Test
+    fun `a description that names no model is never the label`() {
+        val tagline = "For complex work and everyday tasks"
+        assertEquals("Opus 5.5", JcefModelLabels.modelDisplayLabel(ModelInfo("opus", "Opus 5.5", tagline)))
+        assertEquals("Opus 5.5", JcefModelLabels.modelDisplayLabel(ModelInfo("claude-opus-5-5", "", tagline)))
+    }
+
+    @Test
     fun `label falls back to displayName when there is no description`() {
         assertEquals("Sonnet", JcefModelLabels.modelDisplayLabel(ModelInfo("sonnet", "Sonnet", "")))
     }

@@ -1,12 +1,18 @@
 package dev.lain.claudejb.controller.commands
 
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.ui.SimpleListCellRenderer
+import com.intellij.util.concurrency.AppExecutorUtil
 import dev.lain.claudejb.controller.session.ChatSessionManager
 import dev.lain.claudejb.controller.session.ClaudeSession
+import dev.lain.claudejb.controller.session.control.LumoSessions
+import dev.lain.claudejb.controller.session.history.OpenChat
 import dev.lain.claudejb.controller.session.history.SessionHistory
 import dev.lain.claudejb.model.session.history.SessionListing
 import dev.lain.claudejb.model.session.history.SessionStore
@@ -15,19 +21,18 @@ import dev.lain.claudejb.model.session.history.SessionTranscriptReader
 import dev.lain.claudejb.model.session.transcript.EntryDTO
 import dev.lain.claudejb.model.session.transcript.SessionRef
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.Provider
+import dev.lain.claudejb.util.PluginIdentity
 import dev.lain.claudejb.util.edt
-import dev.lain.claudejb.view.window.ChatTabsPanel
+import dev.lain.claudejb.view.window.ChatRegistry
 import javax.swing.JList
 
 internal class TabSessionCommands(
     private val project: Project,
-    private val tabs: ChatTabsPanel,
-    private val openTab: (ClaudeSession, Boolean) -> Unit,
+    private val registry: ChatRegistry,
 ) {
 
-    private fun openChat(session: ClaudeSession) = openTab(session, true)
-
-    fun newChat() = openChat(ChatSessionManager.getInstance(project).create())
+    private fun openChat(session: ClaudeSession) = registry.open(session, true)
 
     fun newChatWith(title: String, prompt: String) {
         val session = ChatSessionManager.getInstance(project).create()
@@ -36,46 +41,43 @@ internal class TabSessionCommands(
         session.send(prompt)
     }
 
-    private fun activeSession(): ClaudeSession? = tabs.selectedChat?.session
-
-    private data class RestoredSession(val id: String, val title: String?, val entries: List<EntryDTO>)
+    private fun activeSession(): ClaudeSession? = registry.selected()?.session
 
     fun restoreOrCreate() {
         val manager = ChatSessionManager.getInstance(project)
-        if (!ClaudeSettings.getInstance(project).restoreOpenChatsOnStartup) {
-            openChat(manager.create())
-            return
-        }
-        ApplicationManager.getApplication().executeOnPooledThread {
-            val ids = SessionHistory.getInstance(project).openSessions()
-                .filter { SessionStore.exists(it) }
-                .ifEmpty { listOfNotNull(SessionListing.list(project).firstOrNull()?.sessionId) }
-            val restored = ids
-                .map {
-                    RestoredSession(
-                        it,
-                        SessionTitleReader.readTitle(it),
-                        SessionTranscriptReader.readEntries(
-                            it,
-                            SessionTranscriptReader.DEFAULT_RESTORE_CAP,
-                            project.basePath,
-                        ),
-                    )
-                }
-            edt {
-                if (restored.isEmpty()) {
-                    openChat(manager.create())
-                } else {
-                    for (r in restored) {
-                        val s = manager.create()
-                        s.title = r.title ?: s.title
-                        s.persistence.restore(r.id, r.entries)
-                        openChat(s)
-                    }
-                }
+        val quiet = !registry.isEmpty()
+        ClaudeSettings.getInstance(project).warm().thenAcceptAsync({ settings ->
+            if (!settings.restoreOpenChatsOnStartup) {
+                edt(project) { if (registry.isEmpty()) openChat(manager.create()) }
+                return@thenAcceptAsync
             }
-        }
+            val chats = SessionHistory.getInstance(project).openSessions()
+                .distinct()
+                .map(OpenChat::parse)
+                .filter { it.provider?.usesLumo == true || SessionStore.exists(it.id) }
+                .ifEmpty { listOfNotNull(SessionListing.list(project).firstOrNull()?.let { OpenChat(it.sessionId, null) }) }
+            if (chats.isEmpty()) {
+                edt(project) { if (registry.isEmpty()) openChat(manager.create()) }
+                return@thenAcceptAsync
+            }
+            chats.forEachIndexed { index, chat ->
+                val title = SessionTitleReader.readTitle(chat.id)
+                val entries = SessionTranscriptReader.readEntries(chat.id, SessionTranscriptReader.DEFAULT_RESTORE_CAP, project.basePath)
+                edt(project) { restore(manager, chat, title, entries, select = !quiet && index == chats.lastIndex) }
+            }
+        }, AppExecutorUtil.getAppExecutorService())
     }
+
+    private fun restore(manager: ChatSessionManager, chat: OpenChat, title: String?, entries: List<EntryDTO>, select: Boolean) {
+        if (opened(chat.id) != null) return
+        val s = manager.create()
+        s.title = title ?: s.title
+        s.persistence.restore(chat.id, entries, provider = chat.provider ?: claudeProvider())
+        registry.open(s, select)
+    }
+
+    private fun claudeProvider(): Provider =
+        ClaudeSettings.getInstance(project).provider.takeUnless { it.usesLumo } ?: Provider.ANTHROPIC
 
     fun renameActiveSession() {
         val session = activeSession() ?: return
@@ -98,8 +100,10 @@ internal class TabSessionCommands(
             return
         }
         val sourceTitle = source.title
+        val provider = source.provider
+        val shown = if (provider.usesLumo) source.persistence.shown() else null
         ApplicationManager.getApplication().executeOnPooledThread {
-            val entries = SessionTranscriptReader.readEntries(
+            val entries = shown ?: SessionTranscriptReader.readEntries(
                 sourceId,
                 SessionTranscriptReader.DEFAULT_RESTORE_CAP,
                 project.basePath,
@@ -108,46 +112,74 @@ internal class TabSessionCommands(
                 val manager = ChatSessionManager.getInstance(project)
                 val s = manager.create()
                 s.title = "$sourceTitle (fork)"
-                s.persistence.restore(sourceId, entries, fork = true)
+                s.persistence.restore(sourceId, entries, fork = true, provider = provider)
                 openChat(s)
             }
         }
     }
 
     fun openPreviousSession() {
+        val lumo = registry.all().map { it.session }.firstOrNull { it.provider.usesLumo && it.isRunning() }
         ApplicationManager.getApplication().executeOnPooledThread {
             val refs = SessionListing.list(project)
-            edt {
-                if (refs.isEmpty()) {
-                    Messages.showInfoMessage(project, "No previous sessions have been saved yet.", "Claude Code")
-                    return@edt
-                }
-                JBPopupFactory.getInstance()
-                    .createPopupChooserBuilder(refs)
-                    .setTitle("Open Previous Session")
-                    .setRenderer(SessionRefRenderer())
-                    .setItemChosenCallback { ref ->
-                        ApplicationManager.getApplication().executeOnPooledThread {
-                            val entries = SessionTranscriptReader.readEntries(
-                                ref.sessionId,
-                                SessionTranscriptReader.DEFAULT_RESTORE_CAP,
-                                project.basePath,
-                            )
-                            edt {
-                                val manager = ChatSessionManager.getInstance(project)
-                                val s = manager.create()
-                                s.title = ref.title
-                                s.persistence.restore(ref.sessionId, entries)
-                                openChat(s)
-                            }
-                        }
-                    }
-                    .setRequestFocus(true)
-                    .createPopup()
-                    .showCenteredInCurrentWindow(project)
+            ApplicationManager.getApplication().invokeLater({ if (!project.isDisposed) listPrevious(refs, lumo) }, ModalityState.nonModal())
+        }
+    }
+
+    private fun listPrevious(refs: List<SessionRef>, lumo: ClaudeSession?) {
+        if (lumo == null) return choosePrevious(refs)
+        lumo.queries.ask(LumoSessions.ASK) { listed ->
+            choosePrevious((refs + listed.orEmpty()).sortedByDescending { it.lastModified })
+        }
+    }
+
+    private fun choosePrevious(refs: List<SessionRef>) {
+        if (refs.isEmpty()) {
+            Messages.showInfoMessage(project, "No previous sessions have been saved yet.", "Claude Code")
+            return
+        }
+        JBPopupFactory.getInstance()
+            .createPopupChooserBuilder(refs)
+            .setTitle("Open Previous Session")
+            .setRenderer(SessionRefRenderer())
+            .setItemChosenCallback(::reopen)
+            .setRequestFocus(true)
+            .createPopup()
+            .showCenteredInCurrentWindow(project)
+    }
+
+    fun reopen(ref: SessionRef) {
+        if (revealOpened(ref.sessionId)) return
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val entries = SessionTranscriptReader.readEntries(
+                ref.sessionId,
+                SessionTranscriptReader.DEFAULT_RESTORE_CAP,
+                project.basePath,
+            )
+            edt(project) {
+                if (revealOpened(ref.sessionId)) return@edt
+                val s = ChatSessionManager.getInstance(project).create()
+                s.title = ref.title
+                s.persistence.restore(ref.sessionId, entries, provider = ref.provider ?: claudeProvider())
+                openChat(s)
             }
         }
     }
+
+    private fun revealOpened(sessionId: String): Boolean {
+        val tab = opened(sessionId) ?: return false
+        if (registry.selected() === tab) alreadyOpen(tab.session.title)
+        registry.reveal(tab)
+        return true
+    }
+
+    private fun alreadyOpen(title: String) =
+        NotificationGroupManager.getInstance().getNotificationGroup(PluginIdentity.NOTIFICATION_GROUP)
+            .createNotification("\"$title\" is already open in the chat on screen.", NotificationType.INFORMATION)
+            .notify(project)
+
+    private fun opened(sessionId: String) =
+        registry.all().firstOrNull { it.session.sessionId == sessionId && !it.session.launch.fork }
 
     private class SessionRefRenderer : SimpleListCellRenderer<SessionRef>() {
         override fun customize(
@@ -159,6 +191,7 @@ internal class TabSessionCommands(
         ) {
             value ?: return
             val parts = buildList {
+                value.provider?.takeIf { it.usesLumo }?.let { add(it.agentName) }
                 value.gitBranch?.let { add(escapeHtml(it)) }
                 value.createdAt?.let { add(escapeHtml(formatCreatedAt(it))) }
                 value.firstPrompt?.let { add(escapeHtml(truncate(it.replace('\n', ' '), PROMPT_PREVIEW_MAX))) }

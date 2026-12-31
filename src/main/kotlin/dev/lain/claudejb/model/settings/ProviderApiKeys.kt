@@ -5,16 +5,21 @@ import com.intellij.credentialStore.generateServiceName
 
 internal object ProviderApiKeys {
 
-    private fun keyName(provider: Provider) = "providerApiKey:${provider.id}"
+    fun get(provider: Provider): String = read("providerApiKey:${provider.id}")
 
-    private fun credentials(provider: Provider) =
-        CredentialAttributes(generateServiceName("ClaudeCodeNative", keyName(provider)))
+    fun set(provider: Provider, key: String) = write("providerApiKey:${provider.id}", key)
 
-    fun get(provider: Provider): String =
-        runCatching { SecretStore.readCredential(keyName(provider), credentials(provider)) }.getOrNull().orEmpty()
+    fun get(backend: LumoBackend): String = read("lumoBackendKey:${backend.id}")
 
-    fun set(provider: Provider, key: String) {
+    fun set(backend: LumoBackend, key: String) = write("lumoBackendKey:${backend.id}", key)
+
+    private fun attributes(slot: String) = CredentialAttributes(generateServiceName("ClaudeCodeNative", slot))
+
+    private fun read(slot: String): String =
+        runCatching { SecretStore.readCredential(slot, attributes(slot)) }.getOrNull().orEmpty()
+
+    private fun write(slot: String, key: String) {
         val trimmed = key.trim()
-        runCatching { SecretStore.writeCredential(keyName(provider), credentials(provider), trimmed.ifEmpty { null }) }
+        runCatching { SecretStore.writeCredential(slot, attributes(slot), trimmed.ifEmpty { null }) }
     }
 }
