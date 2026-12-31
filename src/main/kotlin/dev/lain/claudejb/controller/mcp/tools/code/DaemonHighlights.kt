@@ -41,8 +41,8 @@ internal class DaemonHighlights(private val project: Project) {
         val connection = project.messageBus.connect()
         try {
             val editors = withContext(Dispatchers.EDT) {
-                val descriptor = OpenFileDescriptor(project, file).setUsePreviewTab(true)
-                val opened = FileEditorManager.getInstance(project).openFileEditor(descriptor, false)
+                OpenFileDescriptor(project, file).setUsePreviewTab(true).navigateInEditor(project, false)
+                val opened = FileEditorManager.getInstance(project).getAllEditorList(file)
                 connection.subscribe(
                     DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC,
                     object : DaemonCodeAnalyzer.DaemonListener {

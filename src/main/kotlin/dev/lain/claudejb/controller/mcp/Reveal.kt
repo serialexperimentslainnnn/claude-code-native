@@ -1,6 +1,5 @@
 package dev.lain.claudejb.controller.mcp
 
-import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -18,9 +17,7 @@ internal class Reveal(private val project: Project) {
 
     suspend fun file(file: VirtualFile, line: Int = 1, column: Int = 1, preview: Boolean = false): Boolean =
         FocusKeeper.keep(project) {
-            val descriptor = OpenFileDescriptor(project, file, line - 1, column - 1).setUsePreviewTab(preview)
-            val manager = FileEditorManager.getInstance(project)
-            manager.openTextEditor(descriptor, false) != null || manager.openFile(file, false).isNotEmpty()
+            OpenFileDescriptor(project, file, line - 1, column - 1).setUsePreviewTab(preview).navigateInEditor(project, false)
         }
 
     suspend fun toolWindow(id: String): Boolean = FocusKeeper.keep(project) { window(id)?.also { it.activate(null, false) } != null }

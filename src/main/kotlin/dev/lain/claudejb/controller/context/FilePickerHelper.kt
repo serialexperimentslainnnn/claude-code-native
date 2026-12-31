@@ -1,6 +1,7 @@
 package dev.lain.claudejb.controller.context
 
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -33,10 +34,9 @@ object FilePickerHelper {
 
     fun openFiles(project: Project, paths: List<String>) {
         val fs = LocalFileSystem.getInstance()
-        val manager = FileEditorManager.getInstance(project)
         for (path in paths) {
             val vf = fs.findFileByPath(path) ?: continue
-            manager.openFile(vf, true)
+            OpenFileDescriptor(project, vf).navigateInEditor(project, true)
         }
     }
 
