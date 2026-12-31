@@ -11,6 +11,8 @@
     <extensions defaultExtensionNs="com.intellij">
         <applicationService serviceInterface="dev.lain.claudejb.controller.git.GitAccess"
                             serviceImplementation="dev.lain.claudejb.controller.git.GitGateway"/>
+        <applicationService serviceInterface="dev.lain.claudejb.controller.git.GitCredentials"
+                            serviceImplementation="dev.lain.claudejb.controller.git.GitGateway"/>
         <projectService serviceInterface="dev.lain.claudejb.controller.mcp.tools.vcs.GitWrites"
                         serviceImplementation="dev.lain.claudejb.controller.mcp.tools.vcs.GitCommands"/>
     </extensions>
