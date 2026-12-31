@@ -1,4 +1,4 @@
-## v6.5.0 — 2026-10-02
+## v6.5.0 — 2027-01-01
 
 **First, an apology.** I have been out of action for a while and could not keep up with maintaining the plugin.
 I am sorry for the wait, and for the issues and messages left without an answer. Thank you for your patience.
