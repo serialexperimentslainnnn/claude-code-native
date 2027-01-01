@@ -75,15 +75,20 @@ page redraws.
 
 **Security.** A renewed sign-in is no longer wiped when the keyring refuses to store it. The IDE servers admit
 a client only after its process has started, and only for a short while. The token file is replaced
-atomically. An API key is checked before it is accepted. The guard no longer holds up the conversation while
+atomically. The sign-in link no longer reaches the debug log. An API key is checked before it is accepted. The guard no longer holds up the conversation while
 it decides, a permission card is answered once and redrawn when its content changes, each guard alert is
 announced once, and the page forwards only web, `jb://` and relative links.
 
 **Under the hood.** DOMPurify 3.4.16, highlight.js 11.12.0 and marked 18.0.14 in the page; Kotlin 2.4 on a
-JDK 25 toolchain, Gradle 9.7.1 and the IntelliJ Platform Gradle Plugin 2.19.0 in the build. The plugin no
-longer bundles its own kotlinx-serialization and uses the platform's. The code that reaches Git, GitHub, Java,
+JDK 25 toolchain, Gradle 9.8.2 and the IntelliJ Platform Gradle Plugin 2.19.0 in the build. The plugin no
+longer bundles its own kotlinx-serialization and uses the platform's, and it uses no deprecated or internal
+platform API on 2026.3. The code that reaches Git, GitHub, Java,
 Terminal, IntelliLang, Database, line bookmarks and the 2026.3 Problems view lives in optional modules that
 load only when those plugins are present.
+
+**Released by Claude, from inside the IDE.** This release was deployed with Claude Code working in the IDE
+through this plugin: the checks, the release pull request, the merge that publishes and the verification
+afterwards all went through the plugin's own IDE tools.
 
 ## v6.0.1 — 2026-09-22
 

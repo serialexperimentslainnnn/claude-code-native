@@ -17,7 +17,7 @@ Division of labour, so neither file rots:
 | Requirement | Value | Note |
 |---|---|---|
 | JDK | **25**, the JetBrains Runtime | `JAVA_HOME` pointing at your JBR 25. The 2026.2 floor runs on JBR 25; the toolchain matches it. |
-| Gradle | wrapper, **9.7.1** | Always `./gradlew`, never a system Gradle. |
+| Gradle | wrapper, **9.8.2** | Always `./gradlew`, never a system Gradle. |
 | Node | any current LTS | Frontend tests only. Nothing from npm ships in the plugin. |
 | `claude` binary | preinstalled, on `PATH` or `~/.local/bin` | Required at *runtime* by the plugin and by `checkDrift`. The plugin never downloads one. |
 

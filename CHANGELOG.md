@@ -64,6 +64,10 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
 ### Changed
 - **The floor is 2026.2 (build 262.8665.258); the range runs to 263.\*.** 2025.3 and 2026.1 are no longer
   supported: the RPC API the split rests on is internal there, and the plugin uses no internal API.
+- **No deprecated or internal platform API on 2026.3.** Opening an editor, finding an executable on `PATH` and
+  the GitHub tools' token go through the replacements 2026.3 names; the GitHub tools still use the account
+  signed in under Settings ▸ Version Control ▸ GitHub. The plugin verifier fails the build on either kind of
+  usage, across 2026.2 and 2026.3.
 - **Protocol baseline advanced to `claude` 2.1.358 / SDK 0.3.358.** `./gradlew checkDrift` green; the surface
   gained `session_writes_lost`, and the host-sent `get_task_output`, `mcp_read_resource` and
   `set_has_subscribers` are triaged as not ours to answer.
@@ -73,7 +77,8 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   output is coalesced and edits are diffed off the EDT; prompts are written to the CLI off the EDT; the page is
   assembled once per IDE as one script; restoring a chat reads its transcript from the end; agent transcripts
   are tailed from their last offset; background-task output is kept in a ring; the quota is polled every 3 s
-  and at each message boundary; the MCP helper JVMs start small.
+  and at each message boundary; the MCP helper JVMs start small; an edit's snapshot is capped at 1 MB and the
+  snapshot store is bounded by size.
 - **Smaller MCP answers.** `read_file` splits its budget between the files of a batch; `search_text` and
   `project_problems` group by file; every `max` a tool takes has a ceiling; commit rows are abbreviated and
   working-tree diffs built file by file; the services listing is trimmed.
@@ -85,9 +90,9 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   collapsed, whose Copy copies the command alone; the call's other arguments are a block apart. A restored
   session draws it the same way.
 - **Libraries.** DOMPurify 3.4.16, highlight.js 11.12.0, marked 18.0.14. Build: Kotlin 2.4, a JDK 25
-  toolchain, Gradle 9.7.1, IntelliJ Platform Gradle Plugin 2.19.0, detekt 2.0.0-alpha.6, Spotless 8.10.2,
+  toolchain, Gradle 9.8.2, IntelliJ Platform Gradle Plugin 2.19.0, detekt 2.0.0-alpha.6, Spotless 8.10.4,
   JUnit 6.1.3. kotlinx-serialization is no longer bundled; the platform's copy is used. The npm toolchain
-  stays on its locked versions.
+  is build-time only: nothing from it ships.
 
 ### Fixed
 - **The trust dialog no longer reappears every 3 s after *Cancel*,** and **a CLI that crashes on start is no
@@ -132,6 +137,7 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
 
 ### Security
 - **A renewed credential is kept when the keyring refuses the write**, instead of being wiped.
+- **The sign-in link is kept out of the debug log.**
 - **An MCP admission credit is granted only after the spawn succeeds, and it expires.**
 - **The token file rotates with an atomic move.**
 - **An API key is verified before it is approved**, and refused when it cannot be verified.
