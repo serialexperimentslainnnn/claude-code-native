@@ -17,7 +17,6 @@ import dev.lain.claudejb.model.mcp.ToolSpec
 import dev.lain.claudejb.util.InstalledPlugins
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -43,11 +42,11 @@ internal class RemoteTools(private val project: Project, private val actions: Id
 
     private suspend fun qodana(args: ToolArgs): ToolResult {
         val action = args.optionalString("action") ?: "results"
-        if (action == "results") return problems(QODANA_GROUP, QODANA_TAB, args)
+        if (action == "results") return problems(QODANA_ROWS, args)
         return fire(QODANA_PLUGIN, action, args)
     }
 
-    private suspend fun vulnerable(args: ToolArgs): ToolResult = problems(VULNERABLE_GROUP, VULNERABLE_TAB, args)
+    private suspend fun vulnerable(args: ToolArgs): ToolResult = problems(VULNERABLE_ROWS, args)
 
     private suspend fun fire(closed: Closed, action: String, args: ToolArgs): ToolResult {
         val fragments = closed.entries[action] ?: throw ToolException("action must be one of ${closed.entries.keys.joinToString()}")
@@ -81,43 +80,31 @@ internal class RemoteTools(private val project: Project, private val actions: Id
         }
     }
 
-    private suspend fun problems(group: String, tab: String, args: ToolArgs): ToolResult {
+    private suspend fun problems(rows: TabProblems, args: ToolArgs): ToolResult {
         val max = args.max(DEFAULT_MAX, Param.MAX_CEILING)
         val access = ProblemsViewAccess.of(project) ?: throw ToolException(ProblemsViewAccess.MISSING)
-        val (rows, tabId) = withContext(Dispatchers.EDT) {
-            val matching = access.entries().filter { it.group?.contains(group, ignoreCase = true) == true }
-            val id = access.tabs()?.firstOrNull { it.title.contains(tab, ignoreCase = true) }?.id
-            matching.map { problem ->
-                buildJsonObject {
-                    put("text", problem.text)
-                    put("group", problem.group ?: "")
-                    put("description", problem.description ?: "")
-                }
-            } to id
-        }
-        if (tabId != null) {
-            reveal.problems(tabId)
+        val report = withContext(Dispatchers.EDT) { rows.report(access.entries(), access.tabs().orEmpty(), max) }
+        if (report.tabId != null) {
+            reveal.problems(report.tabId)
         } else if (reveal.mirroring) {
             reveal.problems("")
         }
-        return ToolResult.toon(
-            buildJsonObject {
-                put("group", group)
-                put("tab", tabId ?: "")
-                put("count", rows.size)
-                put("truncated", rows.size > max)
-                put("problems", buildJsonArray { rows.take(max).forEach { add(it) } })
-            },
-        )
+        return ToolResult.toon(report.json)
     }
 
     companion object {
 
         private const val DEFAULT_MAX = 100
-        private const val QODANA_GROUP = "Qodana"
-        private const val QODANA_TAB = "Qodana"
-        private const val VULNERABLE_GROUP = "Vulnerab"
-        private const val VULNERABLE_TAB = "Vulnerable"
+        private const val UNREAD = "the tab lists them, but this IDE does not hand its rows to plugins"
+
+        private val QODANA_ROWS = TabProblems("Qodana", listOf("Qodana"), "$UNREAD: open the Qodana tab to read them")
+
+        private val VULNERABLE_ROWS = TabProblems(
+            "Vulnerab",
+            listOf("Vulnerab", "Security"),
+            "$UNREAD: inspect with inspection=VulnerableLibrariesLocal on a build file (build.gradle.kts, pom.xml, " +
+                "package.json) reads the declared ones",
+        )
 
         private val DEPLOYMENT_PLUGIN = Closed(
             "com.jetbrains.plugins.webDeployment",
@@ -176,8 +163,9 @@ internal class RemoteTools(private val project: Project, private val actions: Id
 
         val VULNERABLE_DEPENDENCIES = ToolSpec(
             "vulnerable_dependencies",
-            "The vulnerable dependencies the Package Checker found, as the Problems view's Vulnerable Dependencies tab lists " +
-                "them; the tab is shown without focus.",
+            "The vulnerable dependencies the Package Checker found, as the Problems view's Vulnerable Dependencies tab " +
+                "(Security on 2026.3) lists them; where the IDE keeps the rows to itself, the answer carries the tab's " +
+                "count and says how to read them. The tab is shown without focus.",
             listOf(Param.max("problems", DEFAULT_MAX)),
         )
     }
