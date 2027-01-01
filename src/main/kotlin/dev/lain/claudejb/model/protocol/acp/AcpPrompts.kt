@@ -13,6 +13,7 @@ class AcpPrompts(private val launch: AcpLaunch) {
     private val queue = ArrayDeque<Next>()
     private var current: Next? = null
     private var prelude: String? = launch.prelude.takeIf { launch.resumeId == null }
+    private val denials = ArrayDeque<String>()
 
     val renaming: Boolean get() = current is Next.Rename
 
@@ -23,6 +24,11 @@ class AcpPrompts(private val launch: AcpLaunch) {
     fun rename(title: String) {
         queue.removeAll { it is Next.Rename }
         queue.addLast(Next.Rename(title))
+    }
+
+    fun denied(note: String) {
+        if (denials.size == MAX_DENIALS) denials.removeFirst()
+        denials.addLast(note)
     }
 
     fun startAfresh() {
@@ -49,8 +55,18 @@ class AcpPrompts(private val launch: AcpLaunch) {
 
     private fun blocks(line: JsonObject): JsonArray {
         if (AcpPrompt.isCommand(line)) return AcpPrompt.blocks(line, "")
-        val context = prelude ?: launch.rules
+        val context = listOf(prelude ?: launch.rules, denialNote()).filter { it.isNotBlank() }.joinToString("\n\n")
         prelude = null
         return AcpPrompt.blocks(line, context)
+    }
+
+    private fun denialNote(): String {
+        if (denials.isEmpty()) return ""
+        return (DENIED + denials.joinToString("\n") { "- $it" }).also { denials.clear() }
+    }
+
+    private companion object {
+        const val MAX_DENIALS = 8
+        const val DENIED = "Tool calls denied since your last message, and what the IDE answered:\n"
     }
 }

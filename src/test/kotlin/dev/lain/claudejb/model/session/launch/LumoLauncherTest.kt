@@ -42,6 +42,14 @@ class LumoLauncherTest {
     }
 
     @Test
+    fun `lumo is always told that a denial may be the guard's and is not to be retried in another form`() {
+        for (text in listOf(LumoLauncher.systemText(withIde, helper), LumoLauncher.systemText(LaunchOptions(), null))) {
+            assertTrue("the IDE's security guard" in text, text)
+            assertTrue("Do not retry a denied call in another form" in text, text)
+        }
+    }
+
+    @Test
     fun `the IDE servers are offered as stdio entries through the helper`() {
         val opts = LaunchOptions(ideIntegration = true, ideSockets = mapOf(IdeServer.entries.first() to "/s.sock"))
         val helper = McpConfigBuilder.HelperParams(File("/jdk/bin/java"), File("/lib/helper.jar"))

@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test
 
 class AcpAsksTest {
 
-    private val asks = AcpAsks(AcpTurn("/work", setOf("code")))
+    private val denied = ArrayList<String>()
+
+    private val asks = AcpAsks(AcpTurn("/work", setOf("code"))) { denied += it }
 
     private val ownEdit =
         """{"toolCallId":"c9","kind":"execute","title":"code: run {\"tool\":\"replace_text\",\"args\":{\"path\":\"a.kt\"}}","rawInput":{"tool":"replace_text","args":{"path":"a.kt"}}}"""
@@ -54,6 +56,23 @@ class AcpAsksTest {
             out,
         )
         assertEquals("no", ((obj(out.agent.single())["result"] as JsonObject)["outcome"] as JsonObject).str("optionId"))
+    }
+
+    @Test
+    fun `what the host answered to a denied call is kept for lumo, which the protocol tells nothing`() {
+        val request = ask(ownEdit, onceOptions)
+        val reason = "Denied by the IDE's security guard: it reads a key."
+        asks.answer(
+            obj("""{"subtype":"success","request_id":"${request.requestId}","response":{"behavior":"deny","message":"$reason"}}"""),
+            AcpBridge.Out(),
+        )
+        assertEquals(listOf("mcp__code__run replace_text: $reason"), denied)
+    }
+
+    @Test
+    fun `an allowed call leaves nothing to tell lumo`() {
+        allow(ask(ownEdit, onceOptions))
+        assertTrue(denied.isEmpty())
     }
 
     @Test
