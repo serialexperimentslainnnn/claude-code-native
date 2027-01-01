@@ -4,6 +4,7 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import dev.lain.claudejb.controller.process.AgentBinary
 import dev.lain.claudejb.controller.process.BinaryInstall
 import dev.lain.claudejb.controller.process.ClaudeBinaryLocator
 import dev.lain.claudejb.controller.process.TerminalLauncher
@@ -40,11 +41,17 @@ internal class OnboardingController(
     fun onStateChanged() {
         if (installLaunched && !session.lifecycle.binaryMissing) {
             installLaunched = false
-            notifyInfo("Claude Code installed", "The claude binary was found — starting the session.")
+            val agent = session.provider.agentName
+            notifyInfo("$agent installed", "The $agent binary was found — starting the session.")
         }
     }
 
-    fun dispose() = bootWatcher.stop()
+    private val lumo = LumoOnboarding(project, session, exec)
+
+    fun dispose() {
+        bootWatcher.stop()
+        lumo.cancel()
+    }
 
     fun handle(m: Msg.Onboarding) {
         when (m) {
@@ -52,7 +59,7 @@ internal class OnboardingController(
 
             is Msg.SetBinaryPath -> validateAndUseBinaryPath(m.path)
 
-            Msg.RecheckBinary -> recheckBinary(announceFailure = true)
+            Msg.RecheckBinary -> recheckBinary()
 
             Msg.LoginSubscription -> {
                 pushAuthState("waiting")
@@ -73,12 +80,18 @@ internal class OnboardingController(
 
             Msg.CancelLogin -> {
                 session.login.cancelLogin()
+                lumo.cancel()
                 pushAuthState("idle")
             }
 
             Msg.DismissAuth -> session.lifecycle.dismissLoginCard()
 
-            Msg.Logout -> logout()
+            Msg.Logout -> if (onLumo()) lumo.signOut(::lumoSignedOut) else logout()
+
+            is Msg.InstallLumo, is Msg.SetLumoPath, Msg.LoginLumo, is Msg.UseLumoKey -> {
+                if (m is Msg.InstallLumo) installLaunched = true
+                lumo.handle(m)
+            }
         }
     }
 
@@ -112,11 +125,10 @@ internal class OnboardingController(
         }
     }
 
-    private fun recheckBinary(announceFailure: Boolean) {
+    private fun recheckBinary() {
         ApplicationManager.getApplication().executeOnPooledThread {
             session.lifecycle.refreshBootState()
-            val found = ClaudeBinaryLocator.locate(ClaudeSettings.getInstance(project).claudePath) != null
-            if (found || !announceFailure) return@executeOnPooledThread
+            if (AgentBinary.locate(ClaudeSettings.getInstance(project), session.provider) != null) return@executeOnPooledThread
             ApplicationManager.getApplication().invokeLater {
                 pushBootError("Still not found. If the install just finished, give it a moment — this card checks again on its own.")
             }
@@ -124,8 +136,11 @@ internal class OnboardingController(
     }
 
     private fun pushBootError(message: String) {
-        exec("window.cc.bootPathError && window.cc.bootPathError(" + JcefBridge.jsString(message) + ")")
+        val callback = if (onLumo()) "window.cc.lumoBootError" else "window.cc.bootPathError"
+        exec("$callback && $callback(${JcefBridge.jsString(message)})")
     }
+
+    private fun onLumo(): Boolean = session.provider.usesLumo
 
     private fun pushAuthState(step: String, url: String? = null, message: String? = null) {
         val payload = buildJsonObject {
@@ -152,12 +167,13 @@ internal class OnboardingController(
         }
         pushAuthState("verifying")
         ApplicationManager.getApplication().executeOnPooledThread {
-            ApiKeyApproval.approve(trimmed)
             val binary = ClaudeBinaryLocator.locate(ClaudeSettings.getInstance(project).claudePath)
             val state = binary?.let { AuthCli.status(it, mapOf(SecretStore.API_KEY to trimmed)) }
+            val refusal = apiKeyRefusal(binary != null, state)
+            if (refusal == null) ApiKeyApproval.approve(trimmed)
             ApplicationManager.getApplication().invokeLater {
-                if (state != null && !state.loggedIn) {
-                    pushAuthState("error", message = "That API key was refused. Check it and try again.")
+                if (refusal != null) {
+                    pushAuthState("error", message = refusal)
                     return@invokeLater
                 }
                 ClaudeSettings.getInstance(project).setProviderApiKey(Provider.ANTHROPIC, trimmed)
@@ -183,6 +199,9 @@ internal class OnboardingController(
         }
     }
 
+    private fun lumoSignedOut(revoked: Boolean) =
+        notifyInfo("Signed out of Lumo Code", if (revoked) LUMO_SIGNED_OUT else LUMO_NOT_REVOKED)
+
     private fun notifyInfo(title: String, message: String) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup("Claude Code")
@@ -192,5 +211,15 @@ internal class OnboardingController(
 
     private companion object {
         const val BOOT_WATCH_MS = 3_000
+        const val LUMO_SIGNED_OUT = "The Proton session and the stored Lumo key were removed."
+        const val LUMO_NOT_REVOKED = "The stored sign-in was removed from the IDE, but Proton did not confirm that it " +
+            "was revoked. Check the sessions and keys of your Proton account."
     }
+}
+
+internal fun apiKeyRefusal(binaryFound: Boolean, state: AuthCli.AuthState?): String? = when {
+    !binaryFound -> "Claude Code is not installed yet, so the API key cannot be checked. Install it, then enter the key again."
+    state == null -> "The API key could not be verified: Claude Code gave no answer. Check the key and try again."
+    !state.loggedIn -> "That API key was refused. Check it and try again."
+    else -> null
 }

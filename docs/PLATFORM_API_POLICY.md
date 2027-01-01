@@ -6,7 +6,9 @@ Two things enforce it. The compiler, because warnings are errors and a deprecate
 experimental one does not, so the rule needs no list. And a contract test, because an internal API produces
 no warning at all — the compiler cannot see the difference.
 
-Everything below was read from the platform source at `idea/253.29346.138`. The verification method matters:
+Everything below was read from the platform source of a build in the range it was written for:
+`idea/253.29346.138` for the original table, `idea/262.8665.258`, `pycharm/263.5153.49` and
+`idea/263.9005.84` for what the 2026.2 floor added (the entries marked *since 261, 262 or 263*). The verification method matters:
 fetch the file contents through the forge API and decode them. **A summarising fetch is not acceptable for
 code**, because it loses signatures, and an approximate signature is indistinguishable from an invented one.
 
@@ -17,7 +19,7 @@ code**, because it loses signatures, and an approximate signature is indistingui
 | The two-argument write command action runner | test-only | the named builder |
 | The runnable form of the non-blocking read action | deprecated | the callable form |
 | The document's character array getter | deprecated, scheduled for removal | the immutable character sequence, which needs no lock at all |
-| The file editor manager's navigate-to-text-editor | deprecated for removal | opening the text editor from a descriptor |
+| The file editor manager's navigate-to-text-editor | deprecated for removal | the open-file descriptor's navigate-in-editor |
 | Any listener registration without a disposable | deprecated | the overload taking a disposable |
 | The terminal's local shell widget creator, and the five-argument session creator | deprecated for removal; internal | the public shell widget creator |
 | The project root manager's module root manager getter | internal | the module root manager's own instance getter |
@@ -53,12 +55,15 @@ code**, because it loses signatures, and an approximate signature is indistingui
 | The content factory's nested service holder | deprecated for removal | its instance getter |
 | The todo search helper's find-files | deprecated | its processing form |
 | The editor notifications' per-provider refresh, and its nested provider class | deprecated | refresh-all, and the provider extension point |
-| The plugin manager's descriptor lookups: by class, by id, and the plugin arrays | internal since 262 | the plugin-aware class loader's descriptor and id for the plugin a class came from; an optional dependency in `plugin.xml` for the classes of another plugin, loaded through this plugin's own class loader; the installed and loaded checks, which stay public |
+| The plugin manager's descriptor lookups: by class, by id, and the plugin arrays | internal since 262 | the plugin-aware class loader's descriptor and id for the plugin a class came from; an optional content module declaring the other plugin in its `<dependencies>` for that plugin's classes, which only that module's class loader sees; the installed and loaded checks, which stay public |
 | The terminal tool window manager's shell widget creator | deprecated since 261 | the terminal tool window tabs manager's tab builder, and the view's send-text builder |
 | The breakpoint manager's five-argument add-line-breakpoint | deprecated for removal since 262 | the four-argument form, then the breakpoint's temporary setter |
 | The terminal execution console's constructors and its LF-to-CRLF switch | deprecated since 261; the builder they name is 262-only | a console view from the text console builder factory, attached to the process handler |
 | The build file position's file getter | deprecated for removal since 262; its path getter is 262-only | the message event's navigatable: a file navigatable's descriptor, or an open-file descriptor |
 | The PATH utility's find-in-path family | deprecated for removal since 263; find-first is 263-only | the PATH variable value and its directory list, with the exact executable names |
+| The file editor manager's blocking open-file, open-text-editor and open-file-editor | deprecated since 263; the request-taking forms that replace them are 263-only | the open-file descriptor's navigate-in-editor, then the manager's selected editor or editor list for the file |
+| The GitHub account manager | internal since 263; the executor factory's per-account form that replaces it is 263-only | the Git HTTP credentials extension point, asking its silent providers only, for the account's server URL |
+| The GitHub request executor's suspending extension | deprecated since 263; the suspending member it names is 263-only | the executor's blocking execute with an indicator, inside the coroutine-to-indicator bridge on the IO dispatcher |
 | Implementing the composite debugger node | its single-argument too-many-children is abstract and deprecated at once, so every implementation overrides a deprecated method | a dynamic proxy of the interface, dispatching by method name |
 
 ## Tolerated, because experimental is not a promise broken
@@ -96,3 +101,13 @@ utilities all live in implementation modules even though they are not annotated.
 - Pattern matching is a predicate for extension points, not a way to find elements, and its own javadoc asks
   that it not be overused.
 - Language server integration is not in Community at all, so a domain built on it would not start.
+- **The Problems view moved out of the core in 263.** In 262 its collector and tool window utilities are in
+  the language implementation; in 263 they belong to the `intellij.problemView.plugin` plugin, whose content
+  modules a plugin must declare to see them. A plugin reaches both through one interface: the core
+  implementation where the classes load, an optional content module's otherwise.
+- **The problems collector stores what it is handed, not what is broadcast.** Producers call its
+  problem-appeared directly; the problems listener topic is where it notifies the view afterwards, so a
+  problem published only on the topic is stored by nobody.
+- **The scratch service's create-new-always numbers a name ignoring its extension**: a `.py` scratch becomes
+  `_1` because a `.kt` of the same stem exists. Create-if-missing keeps the exact name, except for names
+  starting with `buffer`, which it matches ignoring the extension and renames.

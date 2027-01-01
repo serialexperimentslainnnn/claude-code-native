@@ -1,3 +1,95 @@
+## v6.5.0 — 2027-01-01
+
+**First, an apology.** I have been out of action for a while and could not keep up with maintaining the plugin.
+I am sorry for the wait, and for the issues and messages left without an answer. Thank you for your patience.
+
+**The chat works in Remote Development.** Until now, in a remote setup the plugin loaded only on the host, where
+the chat page cannot be drawn. The plugin is now split in two: the tool window and the embedded browser run
+where you see them — in JetBrains Client — and the sessions, the IDE servers, the guard, your settings, Git and
+the diffs run on the host, beside the project. The two talk over the platform's own RPC, so there is no port to
+forward and nothing to configure, and a local IDE takes exactly the same path. Install the plugin on the host;
+the client gets its copy from the Marketplace through plugin sync.
+
+**Code With Me: the host keeps its chat.** Guests get none. JetBrains is retiring Code With Me — 2026.1 was the
+last release with official support — so the plugin does not build a guest experience on it.
+
+**This release requires 2026.2 (build 262.8665.258) or newer.** The RPC that joins the two halves is internal
+in 2025.3 and 2026.1, and the plugin uses no internal API. On 2025.3.1 or 2026.1, stay on **6.0.1** — it keeps
+working — or update the IDE.
+
+**Answers stream as they are written, and the chat stays light while they do.** A streaming answer used to
+re-render the whole message every 30 ms; now only what arrived is appended, and running rows and live tool
+output are patched in place. The IDE is spared work too: the file system is refreshed only after tools that
+write, the page is assembled once per IDE, a restored chat is read from the end of its transcript, and prompts
+reach the CLI off the UI thread.
+
+**Smaller answers from the IDE tools, so a session spends fewer tokens.** A batch of `read_file` calls shares
+one budget, search results and project problems come grouped by file, and every limit a tool takes has a
+ceiling. A command Claude runs in the IDE terminal now shows on its card as its own code block, ready to
+copy, with the rest of the call's arguments apart.
+
+**Get the most out of the IDE tools.** Install
+[Claude Code Native — Skills and Settings](https://github.com/serialexperimentslainnnn/claude-code-native-skills-and-settings)
+into `~/.claude`. The plugin gives Claude the IDE's tools; that configuration tells Claude how to use them and
+keeps it using them as a conversation grows: a working method repeated on every prompt, a skill that maps each
+job to its IDE tool, a catalogue of engineering-standards skills and a set of orchestration workflows.
+
+**A round of bugs, gone.** The trust dialog no longer comes back every three seconds after you press *Cancel*.
+A CLI that crashes on start is no longer restarted forever. Closed chat tabs no longer hold on to memory. The
+IDE no longer freezes when `claude` stops reading its input, however long the session runs: what the plugin
+sends it is written on a thread of its own, so a busy CLI can no longer lock up the IDE. A prompt with
+attachments is no longer lost when the session cannot start. One malformed message no longer takes an IDE
+server down. `run_configuration` reports the exit code of the run it started, `workflow_runs` lists the GitHub
+Actions runs instead of always answering zero, `inspect` no longer fails on a profile with the *Annotator*
+inspection on, `vulnerable_dependencies` no longer answers zero on 2026.3, and a batch no longer applies half
+its items. The model menu lists models by name again instead of by their descriptions. If the disk fills
+up and the CLI cannot save the session, the chat says so. Closing the last chat tab shows the new one. A pinch
+on the trackpad no longer leaves the chat stuck magnified, and *Reload Chat View* in the tool window's ⋮ menu
+redraws it without restarting the IDE. A scratch file keeps the name you give it, even when one with the same
+name and another extension exists.
+
+**Lumo Code joins as a provider, in beta.** Pick *Lumo Code* in the provider menu and the chat runs Proton's `lumo`
+agent instead of `claude`, over the Agent Client Protocol. Nothing to set up: the plugin finds `lumo` on its
+own, picks up the Proton session it already holds, and fills the model menu with Lumo's models. If `lumo` is not
+installed, the chat shows its own install screen with Proton's official installer; if there is no Proton
+session yet, its own sign-in screen opens your browser and finishes on its own once Proton confirms. The session
+lives in the IDE password safe, as the Claude one does: a login found in `~/.lumo` is moved there and the file is
+deleted, so a terminal `lumo` asks you to sign in again, and chats do not sync to your Proton account. The
+composer counts Lumo's context, and estimates its output and reasoning tokens, marked `~`. A
+Lumo API key of your own is an option, and Settings ▸ Lumo Code lets `lumo` answer through a backend of
+your own — Anthropic, OpenAI or OpenRouter with your key, or a local Ollama or LM Studio. The chat says who is
+answering: with Lumo it asks Lumo and signs the answers Lumo. **Every chat tab keeps its own provider**, so a
+Claude chat and a Lumo chat can sit side by side: the provider menu changes that chat alone, and the provider in
+Settings is the one new chats start on. A Lumo chat restores, forks, renames and lists its earlier conversations
+like a Claude one, and a message sent while Lumo is working waits its turn. The IDE servers are offered to Lumo
+as they are to Claude and drawn as the same cards. What Lumo does not have: quota bars, Remote Control, the
+session-wide diff and turning one MCP server off for a single chat. Every permission Lumo asks for goes through the guard first: the plugin always starts Lumo in its asking mode and
+applies *accept edits* and *bypass permissions* itself. Lumo does not ask to read or search inside the project, to
+use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. When a
+call is refused, the chat shows you why and Lumo hears it with your next message: its protocol carries no reason.
+
+**The chat page works from the keyboard and with a screen reader.** Tool cards open and close from the
+keyboard, menus and the attach menu can be driven without a mouse, toggles announce their state, pressing
+Enter while an input method is composing no longer sends the prompt, and focus stays where it was when the
+page redraws.
+
+**Security.** A renewed sign-in is no longer wiped when the keyring refuses to store it. The IDE servers admit
+a client only after its process has started, and only for a short while. The token file is replaced
+atomically. The sign-in link no longer reaches the debug log. An API key is checked before it is accepted. The guard no longer holds up the conversation while
+it decides, a permission card is answered once and redrawn when its content changes, each guard alert is
+announced once, and the page forwards only web, `jb://` and relative links.
+
+**Under the hood.** DOMPurify 3.4.16, highlight.js 11.12.0 and marked 18.0.14 in the page; Kotlin 2.4 on a
+JDK 25 toolchain, Gradle 9.8.2 and the IntelliJ Platform Gradle Plugin 2.19.0 in the build. The plugin no
+longer bundles its own kotlinx-serialization and uses the platform's, and it uses no deprecated or internal
+platform API on 2026.3. The code that reaches Git, GitHub, Java,
+Terminal, IntelliLang, Database, line bookmarks and the 2026.3 Problems view lives in optional modules that
+load only when those plugins are present.
+
+**Released by Claude, from inside the IDE.** This release was deployed with Claude Code working in the IDE
+through this plugin: the checks, the release pull request, the merge that publishes and the verification
+afterwards all went through the plugin's own IDE tools.
+
 ## v6.0.1 — 2026-09-22
 
 **`find_symbols` works in Rider again.** Asking Claude for a symbol there failed outright with

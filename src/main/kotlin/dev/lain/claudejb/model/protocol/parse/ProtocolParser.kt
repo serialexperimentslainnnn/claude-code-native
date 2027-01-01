@@ -22,7 +22,9 @@ import dev.lain.claudejb.model.protocol.models.PermissionDeniedInfo
 import dev.lain.claudejb.model.protocol.models.PluginInstallInfo
 import dev.lain.claudejb.model.protocol.models.PromptSuggestionInfo
 import dev.lain.claudejb.model.protocol.models.ResultMessage
+import dev.lain.claudejb.model.protocol.models.SessionRecalledInfo
 import dev.lain.claudejb.model.protocol.models.SessionStateInfo
+import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.SystemInit
 import dev.lain.claudejb.model.protocol.models.TaskNotificationInfo
 import dev.lain.claudejb.model.protocol.models.TaskProgressInfo
@@ -59,10 +61,9 @@ object ProtocolParser {
     }
 
     fun parse(line: String): List<ClaudeEvent> {
-        val trimmed = line.trim()
-        if (trimmed.isEmpty()) return emptyList()
-        val root = runCatching { ClaudeJson.parseToJsonElement(trimmed) }.getOrNull() as? JsonObject
-            ?: return listOf(ClaudeEvent.Other("?", null, JsonObject(emptyMap()), "malformed JSON (${trimmed.length} chars)"))
+        if (line.isBlank()) return emptyList()
+        val root = runCatching { ClaudeJson.parseToJsonElement(line) }.getOrNull() as? JsonObject
+            ?: return listOf(ClaudeEvent.Other("?", null, JsonObject(emptyMap()), "malformed JSON (${line.length} chars)"))
         val type = root.str("type") ?: return listOf(ClaudeEvent.Other("?", null, root, "no type field"))
 
         val decoder = TOP_LEVEL_DECODERS[type]
@@ -75,6 +76,7 @@ object ProtocolParser {
             put(subtype) { root -> decode(root, serializer, wrap, "system") }
         }
         typed("init", SystemInit.serializer(), ClaudeEvent::Init)
+        typed("session_recalled", SessionRecalledInfo.serializer(), ClaudeEvent::SessionRecalled)
         typed("task_started", TaskStartedInfo.serializer(), ClaudeEvent::TaskStarted)
         typed("task_progress", TaskProgressInfo.serializer(), ClaudeEvent::TaskProgress)
         typed("task_updated", TaskUpdatedInfo.serializer(), ClaudeEvent::TaskUpdated)
@@ -92,6 +94,7 @@ object ProtocolParser {
         typed("hook_progress", HookProgressInfo.serializer(), ClaudeEvent::HookProgress)
         typed("hook_response", HookResponseInfo.serializer(), ClaudeEvent::HookResponse)
         typed("mirror_error", MirrorErrorInfo.serializer(), ClaudeEvent::MirrorError)
+        typed("session_writes_lost", SessionWritesLostInfo.serializer(), ClaudeEvent::SessionWritesLost)
         typed("model_refusal_fallback", ModelRefusalFallbackInfo.serializer(), ClaudeEvent::ModelRefusalFallback)
         typed("informational", InformationalInfo.serializer(), ClaudeEvent::Informational)
         typed("model_refusal_no_fallback", ModelRefusalNoFallbackInfo.serializer(), ClaudeEvent::ModelRefusalNoFallback)

@@ -24,4 +24,13 @@ class SessionSignals {
 
     @Volatile var lastContextUsage: ContextUsage? = null
         internal set
+
+    internal fun reset() {
+        rateLimit = null
+        rateLimits = emptyMap()
+        sessionState = null
+        authStatus = null
+        lastSessionCost = null
+        lastContextUsage = null
+    }
 }

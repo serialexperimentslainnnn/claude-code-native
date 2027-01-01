@@ -1,6 +1,8 @@
 package dev.lain.claudejb.model.session.launch
 
 import dev.lain.claudejb.model.settings.ClaudeSettings
+import dev.lain.claudejb.model.settings.LumoPrefs
+import dev.lain.claudejb.model.settings.Provider
 
 data class LaunchOptions(
     val model: String? = null,
@@ -23,7 +25,14 @@ data class LaunchOptions(
     val strictMcpConfig: Boolean = false,
     val sessionId: String? = null,
     val fork: Boolean = false,
+    val provider: String = "",
+    val lumoBackend: String = "",
 ) {
+
+    fun on(target: Provider): LaunchOptions = copy(
+        provider = target.id,
+        lumoBackend = if (target.usesLumo) LumoPrefs.backend.id else "",
+    )
 
     fun relaunchDiffers(other: LaunchOptions): Boolean = argvOnly() != other.argvOnly()
 
@@ -40,10 +49,19 @@ data class LaunchOptions(
 
     companion object {
 
-        fun from(settings: ClaudeSettings): LaunchOptions {
+        private const val LUMO_MODELS = "lumo"
+
+        private fun modelFor(settings: ClaudeSettings, provider: Provider): String? =
+            if (provider.usesLumo) {
+                LumoPrefs.model.ifBlank { null }
+            } else {
+                settings.state.model.takeIf { it.isNotBlank() && !it.startsWith(LUMO_MODELS) }
+            }
+
+        fun from(settings: ClaudeSettings, provider: Provider = settings.provider): LaunchOptions {
             val s = settings.state
             return LaunchOptions(
-                model = s.model.ifBlank { null },
+                model = modelFor(settings, provider),
                 effort = s.effort.ifBlank { null },
                 permissionMode = s.permissionMode.ifBlank { "default" },
                 thinkingTokens = s.thinkingTokens.takeIf { it > 0 },
@@ -60,7 +78,7 @@ data class LaunchOptions(
                 addDirs = settings.addDirs,
                 betas = settings.betas,
                 strictMcpConfig = settings.strictMcpConfig,
-            )
+            ).on(provider)
         }
     }
 }

@@ -7,7 +7,7 @@ Short answers to the questions we get most. For deeper diagnostics see
 
 Settings → Plugins → Marketplace → search **Claude Code Native** →
 Install → restart the IDE. Or install from disk using the zip from
-[GitHub Releases](https://github.com/serialexperimentslainnnn/claude-code-for-jetbrains/releases).
+[GitHub Releases](https://github.com/serialexperimentslainnnn/claude-code-native/releases).
 
 After install, a "Claude Code" tool window appears on the right.
 
@@ -31,6 +31,59 @@ Two consequences people notice:
 - **Signing out from the dashboard clears the plugin's safe and nothing else.**
   It does not run `claude auth logout`, because that would kill your terminal's
   login too.
+
+**Lumo Code** as the provider (offered as a beta) works the same way with your
+Proton account. The chat's Lumo sign-in screen runs `lumo login` in a private
+temporary folder, opens the sign-in link in your browser, and moves the resulting
+session into the PasswordSafe; the folder is deleted whether the sign-in finishes,
+fails or is cancelled. The agent receives only the key Proton issued for this
+machine, as `LUMO_API_KEY`. A Lumo API key you type yourself is stored the same way
+and takes precedence. A prompt Lumo refuses with an expired or invalid credential
+opens the sign-in screen again.
+
+- **A Lumo login made in your own terminal is also harvested**, and
+  `~/.lumo/credentials.json` is deleted: your terminal `lumo` will ask you to log in
+  again. A session kept in the macOS Keychain stays there and `lumo` keeps using it.
+- **Chats do not sync to your Proton account**, because the agent runs with the key
+  alone and not with the whole session.
+- **Signing out runs `lumo logout`**, which revokes the session and the key at Proton,
+  and clears the PasswordSafe. If Proton does not confirm it, the notification says so.
+- **The guard judges what Lumo asks permission for.** Lumo does not ask to read or
+  search inside the project, to use an MCP tool marked read-only, or for what your own
+  Lumo rules allow, so the guard does not see those.
+- **When a call is refused, the chat shows you why; Lumo learns it with your next
+  message.** Lumo's protocol carries no reason for a refusal, so in the same turn Lumo
+  only sees that the call was denied. It is told that a denial may be the guard's and
+  that it is not to retry the call in another form.
+
+Lumo can also answer through a model backend of your own. **Settings ▸ Claude
+Code ▸ Lumo Code** picks Anthropic, OpenAI, OpenRouter, Ollama or LM Studio
+and takes that backend's key, which is kept in the PasswordSafe and handed to
+`lumo` only as `LUMO_PROVIDER` plus the backend's own variable
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY`); the two local
+backends need none. With a backend of your own no Proton sign-in is asked for.
+The chat names the agent that answers: with Lumo the composer asks Lumo, the
+answers are signed Lumo, and the account card shows what Lumo reported.
+
+**Every chat tab keeps its own provider.** The provider menu of a chat changes
+that chat alone, so a Claude chat and a Lumo chat can be open side by side. The
+provider in Settings is the one new chats start on, and a restored tab comes back
+on the one it had. With Lumo, a restored chat shows the conversation Lumo replays,
+*Open Previous Session* lists Lumo's conversations beside Claude's, a fork starts
+a Lumo conversation of its own that carries what was said, and a message sent
+while Lumo is working waits its turn. Lumo keeps its own model, apart from Claude's.
+
+**What Lumo does not have.** Quota bars, Remote Control and *Review This Session's
+Changes*. One MCP server cannot be switched off for a single chat, because Lumo
+takes its servers when the chat starts; *Reconnect* restarts the chat. Effort,
+extended thinking, max turns and additional directories are options of the `claude`
+CLI and do not reach `lumo`. *Restore* on an edit reverts the file from the
+snapshot the plugin took before the write.
+
+The composer's counters work with Lumo too. **Context** is the figure Lumo reports.
+**Output** and **reasoning** are estimated from the length of the text and carry a `~`,
+because Lumo does not report them. There are no quota bars: Proton exposes no limit,
+percentage or reset time.
 
 ## How do I change the model?
 
@@ -153,14 +206,35 @@ the IDE's Local Changes does that job and gives you a way back.
 
 ## Which IDE versions does it run in?
 
-**Build `253.29346.138` — IDEA 2025.3.1 — and newer.** The floor is a build, not a
-version line: the chat UI is the IDE's embedded browser, and the platform serves
-its classes through a module id the plugin must declare a dependency on. That id
-is missing from 2025.1, from 2025.2 and from the first 2025.3 (`253.28294.334`)
-alike, and it arrives in 2025.3.1 — so declaring it, which is what makes the
-plugin work on 2026.2 at all, costs all three. On those, stay on **5.1.1**. There
-is no browser-less mode to fall back to. Help ▸ About prints the build number you
-have.
+**Build `262.8665.258` — 2026.2 — and newer, through the 2026.3 branch.** The
+floor is a build, not a version line: the chat is split between the IDE's frontend
+and its backend so that it works in Remote Development, and the platform RPC that
+joins the two is internal before 2026.2. The plugin uses no internal API, so
+2025.3 and 2026.1 are not supported. On 2025.3.1 or 2026.1 stay on **6.0.1**; on
+2025.1, 2025.2 or the first 2025.3 (`253.28294.334`), on **5.1.1**. There is no
+browser-less mode to fall back to. Help ▸ About prints the build number you have.
+
+## Does it work in Remote Development or Code With Me?
+
+**Remote Development: yes.** The chat is drawn in JetBrains Client and the
+sessions, the IDE servers, the guard and the `claude` process run on the host,
+beside the project; the two talk over the platform's RPC, with no port to
+forward. The plugin is installed on the host and on the client: the client gets
+its copy from the Marketplace through plugin sync.
+
+**Code With Me: the host only.** The host's chat works as in a local IDE; guests
+get no chat. JetBrains is retiring Code With Me, and 2026.1 was the last release
+with official support.
+
+## How do I keep Claude on the IDE's tools in a long session?
+
+Install [Claude Code Native — Skills and
+Settings](https://github.com/serialexperimentslainnnn/claude-code-native-skills-and-settings) into
+`~/.claude`. The rules God Mode puts in the system prompt say which tool replaces which; that configuration
+adds the working method on **every prompt** through a `UserPromptSubmit` hook, so it never sinks as the
+conversation grows, plus a skill that maps each job to its IDE tool and a catalogue of engineering-standards
+skills. Clone it and run `./install.sh` (`install.ps1` on Windows); both back up what they replace and can
+uninstall.
 
 ## Why does each agent get its own tab now?
 

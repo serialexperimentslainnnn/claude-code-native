@@ -2,6 +2,7 @@ package dev.lain.claudejb.model.protocol.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class SystemInit(
@@ -15,6 +16,25 @@ data class SystemInit(
     @SerialName("output_style") val outputStyle: String = "default",
     @SerialName("claude_code_version") val claudeCodeVersion: String = "",
 )
+
+@Serializable
+data class SessionRecalledInfo(val title: String = "", val lines: List<RecalledLine> = emptyList())
+
+@Serializable
+data class RecalledLine(
+    val role: String = "",
+    val text: String = "",
+    val name: String = "",
+    val input: JsonObject = JsonObject(emptyMap()),
+    val output: String = "",
+    val failed: Boolean = false,
+) {
+    companion object {
+        const val USER = "user"
+        const val ASSISTANT = "assistant"
+        const val TOOL = "tool"
+    }
+}
 
 @Serializable
 data class McpServerStatus(val name: String = "", val status: String = "")

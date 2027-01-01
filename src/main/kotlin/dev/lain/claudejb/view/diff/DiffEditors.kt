@@ -6,6 +6,7 @@ import com.intellij.diff.editor.ChainDiffVirtualFile
 import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -32,7 +33,7 @@ object DiffEditors {
             "Proposed by Claude",
         )
         val vFile = ChainDiffVirtualFile(SimpleDiffRequestChain(request), title)
-        FileEditorManager.getInstance(project).openFile(vFile, false)
+        OpenFileDescriptor(project, vFile).navigateInEditor(project, false)
         OpenedDiffsService.getInstance(project).register(vFile)
         return vFile
     }
@@ -52,7 +53,7 @@ object DiffEditors {
             current.label,
         )
         val vFile = ChainDiffVirtualFile(SimpleDiffRequestChain(request), title)
-        FileEditorManager.getInstance(project).openFile(vFile, false)
+        OpenFileDescriptor(project, vFile).navigateInEditor(project, false)
         OpenedDiffsService.getInstance(project).register(vFile)
         return vFile
     }
@@ -81,7 +82,7 @@ object DiffEditors {
             "Proposed by Claude — edit before accepting",
         )
         val vFile = ChainDiffVirtualFile(SimpleDiffRequestChain(request), title)
-        val opened = runCatching { FileEditorManager.getInstance(project).openFile(vFile, false) }.isSuccess
+        val opened = runCatching { OpenFileDescriptor(project, vFile).navigateInEditor(project, false) }.isSuccess
         if (!opened) return null
         OpenedDiffsService.getInstance(project).register(vFile)
         return ReviewDiff(vFile, proposedDoc.document, current, proposedText)

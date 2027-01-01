@@ -1,5 +1,7 @@
 package dev.lain.claudejb.model.session.transcript
 
+import dev.lain.claudejb.model.settings.Provider
+
 data class EntryDTO(
     val speaker: String,
     val text: String,
@@ -24,4 +26,5 @@ data class SessionRef(
     val firstPrompt: String? = null,
     val gitBranch: String? = null,
     val createdAt: String? = null,
+    val provider: Provider? = null,
 )

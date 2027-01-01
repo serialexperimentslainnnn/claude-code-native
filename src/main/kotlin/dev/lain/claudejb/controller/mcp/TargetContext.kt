@@ -11,6 +11,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -68,7 +69,8 @@ internal class TargetContext(private val project: Project) {
         val file = located
         return FocusKeeper.keep(project) {
             val descriptor = OpenFileDescriptor(project, file, target.line - 1, target.column - 1).setUsePreviewTab(target.preview)
-            val editor = FileEditorManager.getInstance(project).openTextEditor(descriptor, false)
+            descriptor.navigateInEditor(project, false)
+            val editor = textEditor(file)
             target.selection?.let { editor?.let { e -> select(e, target, it) } }
             val element = editor?.let { psiFile.findElementAt(it.caretModel.offset) }
             val base = if (editor != null) DataManager.getInstance().getDataContext(editor.contentComponent) else project()
@@ -81,6 +83,12 @@ internal class TargetContext(private val project: Project) {
                 .add(CommonDataKeys.PSI_ELEMENT, element ?: psiFile)
                 .build()
         }
+    }
+
+    private fun textEditor(file: VirtualFile): Editor? {
+        val manager = FileEditorManager.getInstance(project)
+        val shown = manager.getSelectedEditor(file) as? TextEditor ?: manager.getEditorList(file).firstNotNullOfOrNull { it as? TextEditor }
+        return shown?.editor
     }
 
     private suspend fun directory(dir: VirtualFile): DataContext {

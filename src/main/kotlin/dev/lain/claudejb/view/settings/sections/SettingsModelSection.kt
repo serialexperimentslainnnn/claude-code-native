@@ -10,6 +10,7 @@ import dev.lain.claudejb.model.protocol.PermissionMode
 import dev.lain.claudejb.model.protocol.models.ModelInfo
 import dev.lain.claudejb.model.settings.ClaudeSettings
 import dev.lain.claudejb.model.settings.LaunchDefaults
+import dev.lain.claudejb.model.settings.LumoPrefs
 import dev.lain.claudejb.model.settings.WorkloadWindow
 import dev.lain.claudejb.view.payload.composer.JcefModelLabels
 import dev.lain.claudejb.view.settings.SettingsSection
@@ -89,7 +90,8 @@ internal class SettingsModelSection(private val sessionOf: () -> ClaudeSession) 
     }
 
     override fun reset(s: ClaudeSettings.State) {
-        shownModel = if (s.model == LaunchDefaults.RECOMMENDED_ALIAS) LaunchDefaults.DEFAULT_MODEL else s.model
+        val stored = storedModel(s)
+        shownModel = if (stored == LaunchDefaults.RECOMMENDED_ALIAS) LaunchDefaults.DEFAULT_MODEL else stored
         modelCombo.selectedItem = shownModel
         effortCombo.selectedItem = s.effort
         modeCombo.selectedItem = s.permissionMode
@@ -102,7 +104,8 @@ internal class SettingsModelSection(private val sessionOf: () -> ClaudeSession) 
     }
 
     override fun apply(s: ClaudeSettings.State) {
-        s.model = modelToSave(s.model)
+        val model = modelToSave(storedModel(s))
+        if (onLumo()) LumoPrefs.model = model else s.model = model
         s.effort = effortText()
         s.permissionMode = modeText()
         s.thinkingTokens = if (thinkingCheck.isSelected) LaunchDefaults.THINKING_ON else 0
@@ -112,11 +115,15 @@ internal class SettingsModelSection(private val sessionOf: () -> ClaudeSession) 
         s.workloadWindowMinutes = workloadWindowMinutes()
     }
 
+    private fun onLumo(): Boolean = sessionOf().provider.usesLumo
+
+    private fun storedModel(s: ClaudeSettings.State): String = if (onLumo()) LumoPrefs.model else s.model
+
     private fun workloadWindowMinutes(): Int =
         (workloadWindowCombo.selectedItem as? Int) ?: WorkloadWindow.DEFAULT_MINUTES
 
     override fun changedFields(s: ClaudeSettings.State): List<Boolean> = listOf(
-        modelText() != s.model,
+        modelText() != storedModel(s),
         effortText() != s.effort,
         modeText() != s.permissionMode,
         thinkingCheck.isSelected != (s.thinkingTokens > 0),

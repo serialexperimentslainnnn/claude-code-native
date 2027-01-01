@@ -1,5 +1,6 @@
 package dev.lain.claudejb.controller.process
 
+import dev.lain.claudejb.SourceLayout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -70,7 +71,7 @@ class EdtProcessTeardownContractTest {
 
     private fun bodyOf(file: File, signature: String): List<String> {
         val lines = file.readLines()
-        val from = lines.indexOfFirst { it.startsWith(INDENT) && it.trimStart().startsWith(signature) }
+        val from = lines.indexOfFirst { it.startsWith(INDENT) && it.trimStart().removePrefix(OVERRIDE).startsWith(signature) }
         assertTrue(from >= 0) { "no `$signature` declared at member level in ${file.path}" }
         val length = lines.drop(from).indexOfFirst { it == CLOSING_BRACE }
         assertTrue(length > 0) { "`$signature` in ${file.path} has no closing brace at member level" }
@@ -90,16 +91,13 @@ class EdtProcessTeardownContractTest {
         val PUBLIC_KILL_DOORS = listOf("fun closeStdin(", "fun destroy(")
 
         const val INDENT = "    "
+        const val OVERRIDE = "override "
         const val CLOSING_BRACE = "    }"
 
         val CLAUDE_PROCESS = source("controller/process/ClaudeProcess.kt")
         val CLAUDE_SESSION = source("controller/session/ClaudeSession.kt")
         val SESSION_LIFECYCLE = source("controller/session/SessionLifecycle.kt")
 
-        fun source(name: String): File {
-            val path = "src/main/kotlin/dev/lain/claudejb/$name"
-            return sequenceOf(File(path), File("../$path")).firstOrNull { it.isFile }
-                ?: error("could not locate $path from ${File("").absolutePath}")
-        }
+        fun source(name: String): File = SourceLayout.source(name)
     }
 }

@@ -3,6 +3,7 @@ package dev.lain.claudejb.controller.git
 import com.intellij.ide.DataManager
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.ui.UIUtil
@@ -34,9 +35,9 @@ object ForgeViewNavigator {
     }
 
     fun selectTimeline(project: Project, number: Long): Boolean {
-        val manager = FileEditorManager.getInstance(project)
-        val timeline = manager.openFiles.firstOrNull { !it.isInLocalFileSystem && it.name == "#$number" } ?: return false
-        manager.openFile(timeline, false)
+        val open = FileEditorManager.getInstance(project).openFiles
+        val timeline = open.firstOrNull { !it.isInLocalFileSystem && it.name == "#$number" } ?: return false
+        OpenFileDescriptor(project, timeline).navigateInEditor(project, false)
         return true
     }
 

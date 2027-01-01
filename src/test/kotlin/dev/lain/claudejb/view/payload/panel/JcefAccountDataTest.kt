@@ -3,9 +3,11 @@ package dev.lain.claudejb.view.payload.panel
 import dev.lain.claudejb.controller.process.auth.AccountProfile
 import dev.lain.claudejb.controller.process.auth.AuthCli
 import dev.lain.claudejb.model.protocol.models.AccountInfo
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class JcefAccountDataTest {
@@ -38,6 +40,17 @@ class JcefAccountDataTest {
         requireNotNull(card)
         assertEquals("probe@example.com", card["email"]!!.jsonPrimitive.content)
         assertEquals("Stored Org", card["org"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `with Lumo the card carries what the agent reported and never the Claude plan in the safe`() {
+        val card = JcefAccountData.lumoAccountJson(AccountInfo(email = "me@proton.me", apiProvider = "Lumo"))
+        requireNotNull(card)
+        assertEquals("me@proton.me", card["email"]!!.jsonPrimitive.content)
+        assertEquals("Lumo", card["provider"]!!.jsonPrimitive.content)
+        assertTrue(card["plan"] is JsonNull)
+        assertTrue(card["org"] is JsonNull)
+        assertNull(JcefAccountData.lumoAccountJson(AccountInfo()))
     }
 
     @Test

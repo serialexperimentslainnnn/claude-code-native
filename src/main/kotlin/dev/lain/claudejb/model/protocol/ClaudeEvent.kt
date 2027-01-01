@@ -22,7 +22,9 @@ import dev.lain.claudejb.model.protocol.models.PluginInstallInfo
 import dev.lain.claudejb.model.protocol.models.PromptSuggestionInfo
 import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.protocol.models.ResultMessage
+import dev.lain.claudejb.model.protocol.models.SessionRecalledInfo
 import dev.lain.claudejb.model.protocol.models.SessionStateInfo
+import dev.lain.claudejb.model.protocol.models.SessionWritesLostInfo
 import dev.lain.claudejb.model.protocol.models.SystemInit
 import dev.lain.claudejb.model.protocol.models.TaskNotificationInfo
 import dev.lain.claudejb.model.protocol.models.TaskProgressInfo
@@ -80,6 +82,8 @@ sealed interface ClaudeEvent {
 
     data class ThinkingDelta(val text: String, val parentToolUseId: String?) : Stream
 
+    data object BlockStop : Stream
+
     data class LiveUsage(
         val inputTokens: Int = 0,
         val cacheCreationTokens: Int = 0,
@@ -92,6 +96,8 @@ sealed interface ClaudeEvent {
     data class Result(val result: ResultMessage) : Conversation
 
     data class LocalCommandOutput(val content: String) : Conversation
+
+    data class SessionRecalled(val info: SessionRecalledInfo) : Conversation
 
     data class StatusNotice(val text: String) : Notice
 
@@ -166,6 +172,8 @@ sealed interface ClaudeEvent {
     data class PluginInstall(val info: PluginInstallInfo) : Notice
 
     data class MirrorError(val info: MirrorErrorInfo) : Notice
+
+    data class SessionWritesLost(val info: SessionWritesLostInfo) : Notice
 
     data class ModelRefusalFallback(val info: ModelRefusalFallbackInfo) : Notice
 

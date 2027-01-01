@@ -1,5 +1,7 @@
 package dev.lain.claudejb.view.payload.chat
 
+import dev.lain.claudejb.controller.process.BinaryInstall
+import dev.lain.claudejb.controller.process.lumo.LumoInstall
 import dev.lain.claudejb.controller.session.ClaudeSession
 import dev.lain.claudejb.model.protocol.models.RateLimitInfo
 import dev.lain.claudejb.model.protocol.models.UsageReport
@@ -54,7 +56,9 @@ object JcefState {
             put("resuming", session.lifecycle.isStarting() && session.sessionId != null)
             put("binaryMissing", session.lifecycle.binaryMissing)
             put("needsLogin", session.lifecycle.needsLogin)
+            put("agent", if (session.provider.usesLumo) "lumo" else "claude")
 
+            put("tokensEstimated", session.provider.usesLumo)
             put("reasoningTokens", session.turn.liveThinkingTokens)
 
             val suffix = StatusLineFormatter.thinkingSuffix(session.turn.liveThinkingTokens)
@@ -70,7 +74,7 @@ object JcefState {
 
             put("godModeOn", GodMode.isOn(settings.state))
 
-            put("provider", JcefComposerOptions.providerJson(settings.provider))
+            put("provider", JcefComposerOptions.providerJson(session.provider))
             put("model", JcefComposerOptions.modelJson(session))
             put("mode", JcefComposerOptions.modeJson(mode))
             put("effort", JcefComposerOptions.effortJson(effort))
@@ -125,27 +129,21 @@ object JcefState {
                     }
                 },
             )
-            put("hostClipboard", hostClipboardPreferred)
             put("gitIntegration", session.gitIntegration)
-            put(
-                "installMethods",
-                buildJsonArray {
-                    dev.lain.claudejb.controller.process.BinaryInstall.methods().forEach { m ->
-                        addJsonObject {
-                            put("id", m.id)
-                            put("label", m.label)
-                            put("display", m.display)
-                            put("shell", m.shell)
-                        }
-                    }
-                },
-            )
+            put("installMethods", installJson(BinaryInstall.methods()))
+            put("lumoInstallMethods", installJson(LumoInstall.methods()))
         }
         return obj.toString()
     }
 
-    private val hostClipboardPreferred: Boolean by lazy {
-        runCatching { java.awt.Toolkit.getDefaultToolkit().javaClass.name == "sun.awt.wl.WLToolkit" }
-            .getOrDefault(false)
+    private fun installJson(methods: List<BinaryInstall.Method>) = buildJsonArray {
+        methods.forEach { m ->
+            addJsonObject {
+                put("id", m.id)
+                put("label", m.label)
+                put("display", m.display)
+                put("shell", m.shell)
+            }
+        }
     }
 }

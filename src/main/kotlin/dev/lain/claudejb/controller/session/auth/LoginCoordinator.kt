@@ -15,6 +15,7 @@ class LoginCoordinator(
     private val edt: (() -> Unit) -> Unit,
     private val notifier: SessionNotifier,
     private val restartSession: () -> Unit,
+    private val provider: () -> Provider,
     private val attempts: (File, Mode, LoginUi, LoginAttempt.Host) -> LoginAttempt = { binary, mode, ui, host ->
         LoginAttempt(project, edt, binary, mode, ui, host)
     },
@@ -86,7 +87,7 @@ class LoginCoordinator(
     }
 
     fun maybePrompt() {
-        if (ClaudeSettings.getInstance(project).provider != Provider.ANTHROPIC) return
+        if (provider() != Provider.ANTHROPIC) return
         if (prompted) return
         prompted = true
         notifier.warning("You don't seem to be logged in. Sign in to Claude to continue.", "Sign in") { start() }
@@ -94,9 +95,9 @@ class LoginCoordinator(
 
     fun start(mode: Mode = Mode.SUBSCRIPTION) {
         val settings = ClaudeSettings.getInstance(project)
-        if (settings.provider != Provider.ANTHROPIC) {
+        if (provider() != Provider.ANTHROPIC) {
             notifier.info(
-                "Sign-in is only for the Anthropic provider. You're on ${settings.provider.label} — " +
+                "Sign-in is only for the Anthropic provider. You're on ${provider().label} — " +
                     "set its API key in Settings instead.",
             )
             return

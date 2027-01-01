@@ -41,15 +41,10 @@ class SessionNotifier(private val project: Project) {
             .notify(project)
     }
 
-    fun missingBinary() {
+    fun missingBinary(lumo: Boolean = false) {
         NotificationGroupManager.getInstance()
             .getNotificationGroup(PluginIdentity.NOTIFICATION_GROUP)
-            .createNotification(
-                "Claude Code",
-                "The 'claude' binary was not found on PATH or in a typical location. " +
-                    "Install Claude Code (https://claude.com/code), or set the executable path manually.",
-                NotificationType.ERROR,
-            )
+            .createNotification("Claude Code", if (lumo) LUMO_MISSING else CLAUDE_MISSING, NotificationType.ERROR)
             .addAction(
                 NotificationAction.createSimple("Configure paths…") {
                     ShowSettingsUtil.getInstance().showSettingsDialog(project, PluginIdentity.SETTINGS_ID)
@@ -80,6 +75,12 @@ class SessionNotifier(private val project: Project) {
     }
 
     companion object {
+        private const val CLAUDE_MISSING = "The 'claude' binary was not found on PATH or in a typical location. " +
+            "Install Claude Code (https://claude.com/code), or set the executable path manually."
+
+        private const val LUMO_MISSING = "The 'lumo' binary was not found on PATH or in a typical location. " +
+            "Install Lumo Code (https://proton.me/lumo/code) from the chat, or set the executable path manually."
+
         fun remoteProjectRefusal(root: String?): String {
             val where = root ?: "this location"
             return "Claude Code will not run on a network or remote drive ($where). Running an autonomous agent " +

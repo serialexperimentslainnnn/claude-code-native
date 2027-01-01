@@ -14,14 +14,14 @@ internal object JcefComposerOptions {
 
     fun providerJson(provider: Provider) = buildJsonObject {
         put("id", provider.id)
-        put("label", provider.label)
+        put("label", provider.menuLabel)
         put(
             "options",
             buildJsonArray {
                 Provider.entries.forEach { p ->
                     addJsonObject {
                         put("id", p.id)
-                        put("label", p.label)
+                        put("label", p.menuLabel)
                         put("selected", p == provider)
                     }
                 }
@@ -43,7 +43,9 @@ internal object JcefComposerOptions {
                         put("selected", m.value == selectedModel)
                     }
                 }
-                LegacyModels.offeredAlongside(catalog.map { it.value }).forEach { entry ->
+                val legacy =
+                    if (session.provider.usesLumo) emptyList() else LegacyModels.offeredAlongside(catalog.map { it.value })
+                legacy.forEach { entry ->
                     addJsonObject {
                         put("value", entry.value)
                         put("label", entry.label)

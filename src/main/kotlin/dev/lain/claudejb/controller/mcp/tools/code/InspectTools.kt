@@ -1,6 +1,7 @@
 package dev.lain.claudejb.controller.mcp.tools.code
 
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
+import com.intellij.codeInsight.daemon.impl.DaemonProgressIndicator
 import com.intellij.codeInspection.GlobalInspectionContext
 import com.intellij.codeInspection.InspectionEngine
 import com.intellij.codeInspection.InspectionManager
@@ -10,8 +11,10 @@ import com.intellij.codeInspection.ex.InspectionToolWrapper
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.smartReadAction
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Computable
 import com.intellij.profile.codeInspection.InspectionProfileManager
 import com.intellij.psi.PsiFile
 import dev.lain.claudejb.model.mcp.Batch
@@ -37,7 +40,7 @@ internal class InspectTools(private val project: Project) {
 
     private suspend fun inspections(args: ToolArgs): ToolResult {
         val query = args.optionalString("query").orEmpty()
-        val max = args.int("max", DEFAULT_MAX)
+        val max = args.max(DEFAULT_MAX, Param.MAX_CEILING)
         val rows = readAction {
             val profile = InspectionProfileManager.getInstance(project).currentProfile
             profile.getInspectionTools(null)
@@ -65,7 +68,7 @@ internal class InspectTools(private val project: Project) {
         val path = args.string("path")
         val only = args.optionalString("inspection")
         val minimum = Severities.minimum(args)
-        val max = args.int("max", DEFAULT_MAX)
+        val max = args.max(DEFAULT_MAX, Param.MAX_CEILING)
         val psiFile = readAction { Locations.psiFile(project, path) }
         val tools = readAction { applicable(psiFile, only, minimum) }
         if (tools.isEmpty()) throw ToolException(missing(only, path))
@@ -111,7 +114,10 @@ internal class InspectTools(private val project: Project) {
 
     private fun run(psiFile: PsiFile, tool: InspectionToolWrapper<*, *>, context: GlobalInspectionContext): List<ProblemDescriptor> =
         try {
-            InspectionEngine.runInspectionOnFile(psiFile, tool, context)
+            ProgressManager.getInstance().runProcess(
+                Computable { InspectionEngine.runInspectionOnFile(psiFile, tool, context) },
+                DaemonProgressIndicator(),
+            )
         } catch (e: IndexNotReadyException) {
             throw ToolException("the IDE is still indexing; retry in a moment", e)
         }
@@ -133,7 +139,7 @@ internal class InspectTools(private val project: Project) {
                 "filtered by a query.",
             listOf(
                 Param("query", "Part of an inspection id or name, case-insensitive (default: all)", required = false),
-                Param("max", "Maximum inspections to return (default $DEFAULT_MAX)", type = "integer", required = false),
+                Param.max("inspections", DEFAULT_MAX),
             ),
         )
 
@@ -146,7 +152,7 @@ internal class InspectTools(private val project: Project) {
                 Batch.paths("one result each"),
                 Param("inspection", "Run only this inspection id (default: every enabled inspection)", required = false),
                 Severities.PARAM,
-                Param("max", "Maximum findings to return (default $DEFAULT_MAX)", type = "integer", required = false),
+                Param.max("findings", DEFAULT_MAX),
             ),
         )
     }
