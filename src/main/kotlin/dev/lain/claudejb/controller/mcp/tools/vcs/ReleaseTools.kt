@@ -42,7 +42,7 @@ internal class ReleaseTools(private val project: Project, gateway: () -> GitHubA
                             add(
                                 buildJsonObject {
                                     put("name", text(row, "name"))
-                                    put("sha", text(map(row, "commit"), "sha"))
+                                    put("sha", text((row["commit"] as? Map<*, *>).orEmpty(), "sha"))
                                 },
                             )
                         }
@@ -56,7 +56,7 @@ internal class ReleaseTools(private val project: Project, gateway: () -> GitHubA
         val branch = args.optionalString("branch")
         val max = args.max(DEFAULT_MAX, MAX_PAGE)
         val query = "/actions/runs?per_page=$max" + (branch?.let { "&branch=$it" } ?: "")
-        val rows = rows(map(github.getJson(query), "workflow_runs"))
+        val rows = rows((github.getJson(query) as? Map<*, *>)?.get("workflow_runs"))
         return ToolResult.toon(
             buildJsonObject {
                 put("branch", branch ?: "")
@@ -136,8 +136,6 @@ internal class ReleaseTools(private val project: Project, gateway: () -> GitHubA
     }
 
     private fun rows(value: Any?): List<Map<*, *>> = (value as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
-
-    private fun map(value: Any?, key: String): Map<*, *> = (value as? Map<*, *>)?.get(key) as? Map<*, *> ?: emptyMap<Any, Any>()
 
     private fun text(row: Map<*, *>, key: String): String = row[key]?.toString().orEmpty()
 

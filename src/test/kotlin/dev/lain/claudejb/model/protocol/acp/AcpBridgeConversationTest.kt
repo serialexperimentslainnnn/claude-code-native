@@ -52,6 +52,23 @@ class AcpBridgeConversationTest {
     }
 
     @Test
+    fun `what the host answered to a denied call reaches lumo with the next message, once`() {
+        val bridge = ready()
+        bridge.fromHost(ControlProtocol.userMessage("one"))
+        val ask =
+            """{"jsonrpc":"2.0","id":9,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"c1","kind":"execute","title":"make","rawInput":{"command":"make"}},"options":[{"optionId":"deny","kind":"reject_once"}]}}"""
+        val asked = events(bridge.fromAgent(ask)).filterIsInstance<ClaudeEvent.PermissionRequest>().single()
+        val reason = "Denied by the IDE's security guard: it reads a key."
+        bridge.fromHost(ControlProtocol.permissionDeny(asked.requestId, reason))
+        bridge.fromHost(ControlProtocol.userMessage("why"))
+        val second = texts(bridge.fromAgent(reply(3, ended)))
+        assertEquals("why", second.first())
+        assertTrue(second.last().orEmpty().contains("- Bash: $reason"), second.toString())
+        bridge.fromHost(ControlProtocol.userMessage("again"))
+        assertEquals(listOf("again"), texts(bridge.fromAgent(reply(4, ended))))
+    }
+
+    @Test
     fun `a message sent while lumo is working waits its turn, and the turn ends once`() {
         val bridge = ready()
         assertEquals(listOf("one"), texts(bridge.fromHost(ControlProtocol.userMessage("one"))))

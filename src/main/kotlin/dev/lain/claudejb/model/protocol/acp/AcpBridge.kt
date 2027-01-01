@@ -20,9 +20,9 @@ class AcpBridge(private val launch: AcpLaunch) {
     private val calls = AcpCalls()
     private val catalog = AcpCatalog()
     private val turn = AcpTurn(launch.cwd, launch.ownServers)
-    private val asks = AcpAsks(turn)
-    private val usage = AcpUsage()
     private val prompts = AcpPrompts(launch)
+    private val asks = AcpAsks(turn, prompts::denied)
+    private val usage = AcpUsage()
     private val replay = AcpReplay(launch.ownServers)
     private var aligning = 0
     private var sessionId = ""

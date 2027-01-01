@@ -1,6 +1,7 @@
 package dev.lain.claudejb.controller.mcp.tools.code
 
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
+import com.intellij.codeInsight.daemon.impl.DaemonProgressIndicator
 import com.intellij.codeInspection.GlobalInspectionContext
 import com.intellij.codeInspection.InspectionEngine
 import com.intellij.codeInspection.InspectionManager
@@ -10,8 +11,10 @@ import com.intellij.codeInspection.ex.InspectionToolWrapper
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.smartReadAction
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.IndexNotReadyException
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Computable
 import com.intellij.profile.codeInspection.InspectionProfileManager
 import com.intellij.psi.PsiFile
 import dev.lain.claudejb.model.mcp.Batch
@@ -111,7 +114,10 @@ internal class InspectTools(private val project: Project) {
 
     private fun run(psiFile: PsiFile, tool: InspectionToolWrapper<*, *>, context: GlobalInspectionContext): List<ProblemDescriptor> =
         try {
-            InspectionEngine.runInspectionOnFile(psiFile, tool, context)
+            ProgressManager.getInstance().runProcess(
+                Computable { InspectionEngine.runInspectionOnFile(psiFile, tool, context) },
+                DaemonProgressIndicator(),
+            )
         } catch (e: IndexNotReadyException) {
             throw ToolException("the IDE is still indexing; retry in a moment", e)
         }

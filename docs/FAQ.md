@@ -51,6 +51,10 @@ opens the sign-in screen again.
 - **The guard judges what Lumo asks permission for.** Lumo does not ask to read or
   search inside the project, to use an MCP tool marked read-only, or for what your own
   Lumo rules allow, so the guard does not see those.
+- **When a call is refused, the chat shows you why; Lumo learns it with your next
+  message.** Lumo's protocol carries no reason for a refusal, so in the same turn Lumo
+  only sees that the call was denied. It is told that a denial may be the guard's and
+  that it is not to retry the call in another form.
 
 Lumo can also answer through a model backend of your own. **Settings ▸ Claude
 Code ▸ Lumo Code** picks Anthropic, OpenAI, OpenRouter, Ollama or LM Studio

@@ -1,4 +1,4 @@
-## v6.5.0 — 2026-10-02
+## v6.5.0 — 2027-01-01
 
 **First, an apology.** I have been out of action for a while and could not keep up with maintaining the plugin.
 I am sorry for the wait, and for the issues and messages left without an answer. Thank you for your patience.
@@ -39,8 +39,10 @@ A CLI that crashes on start is no longer restarted forever. Closed chat tabs no 
 IDE no longer freezes when `claude` stops reading its input, however long the session runs: what the plugin
 sends it is written on a thread of its own, so a busy CLI can no longer lock up the IDE. A prompt with
 attachments is no longer lost when the session cannot start. One malformed message no longer takes an IDE
-server down. `run_configuration` reports the exit code of the run it started, and a batch no longer applies
-half its items. The model menu lists models by name again instead of by their descriptions. If the disk fills
+server down. `run_configuration` reports the exit code of the run it started, `workflow_runs` lists the GitHub
+Actions runs instead of always answering zero, `inspect` no longer fails on a profile with the *Annotator*
+inspection on, `vulnerable_dependencies` no longer answers zero on 2026.3, and a batch no longer applies half
+its items. The model menu lists models by name again instead of by their descriptions. If the disk fills
 up and the CLI cannot save the session, the chat says so. Closing the last chat tab shows the new one. A pinch
 on the trackpad no longer leaves the chat stuck magnified, and *Reload Chat View* in the tool window's ⋮ menu
 redraws it without restarting the IDE. A scratch file keeps the name you give it, even when one with the same
@@ -63,7 +65,8 @@ like a Claude one, and a message sent while Lumo is working waits its turn. The 
 as they are to Claude and drawn as the same cards. What Lumo does not have: quota bars, Remote Control, the
 session-wide diff and turning one MCP server off for a single chat. Every permission Lumo asks for goes through the guard first: the plugin always starts Lumo in its asking mode and
 applies *accept edits* and *bypass permissions* itself. Lumo does not ask to read or search inside the project, to
-use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those.
+use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. When a
+call is refused, the chat shows you why and Lumo hears it with your next message: its protocol carries no reason.
 
 **The chat page works from the keyboard and with a screen reader.** Tool cards open and close from the
 keyboard, menus and the attach menu can be driven without a mouse, toggles announce their state, pressing
@@ -72,15 +75,20 @@ page redraws.
 
 **Security.** A renewed sign-in is no longer wiped when the keyring refuses to store it. The IDE servers admit
 a client only after its process has started, and only for a short while. The token file is replaced
-atomically. An API key is checked before it is accepted. The guard no longer holds up the conversation while
+atomically. The sign-in link no longer reaches the debug log. An API key is checked before it is accepted. The guard no longer holds up the conversation while
 it decides, a permission card is answered once and redrawn when its content changes, each guard alert is
 announced once, and the page forwards only web, `jb://` and relative links.
 
 **Under the hood.** DOMPurify 3.4.16, highlight.js 11.12.0 and marked 18.0.14 in the page; Kotlin 2.4 on a
-JDK 25 toolchain, Gradle 9.7.1 and the IntelliJ Platform Gradle Plugin 2.19.0 in the build. The plugin no
-longer bundles its own kotlinx-serialization and uses the platform's. The code that reaches Git, GitHub, Java,
+JDK 25 toolchain, Gradle 9.8.2 and the IntelliJ Platform Gradle Plugin 2.19.0 in the build. The plugin no
+longer bundles its own kotlinx-serialization and uses the platform's, and it uses no deprecated or internal
+platform API on 2026.3. The code that reaches Git, GitHub, Java,
 Terminal, IntelliLang, Database, line bookmarks and the 2026.3 Problems view lives in optional modules that
 load only when those plugins are present.
+
+**Released by Claude, from inside the IDE.** This release was deployed with Claude Code working in the IDE
+through this plugin: the checks, the release pull request, the merge that publishes and the verification
+afterwards all went through the plugin's own IDE tools.
 
 ## v6.0.1 — 2026-09-22
 

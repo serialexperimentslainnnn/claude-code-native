@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.5.0] — 2026-10-02
+## [6.5.0] — 2027-01-01
 
 **The chat works in Remote Development.** The plugin is split into a frontend, drawn where the UI runs, and a
 backend, beside the project, joined by the platform's RPC. **This release needs IntelliJ Platform 2026.2
@@ -55,13 +55,19 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   are applied by the plugin, as for Claude. Lumo does not ask to read or search inside the project, to use an MCP
   tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. A grant is always
   a one-time allow, *Always allow* covers a Lumo tool only when it is provably the built-in it resembles, and an
-  edited input is refused, since Lumo would run the original.
+  edited input is refused, since Lumo would run the original. Lumo's protocol carries no reason for a refusal:
+  the chat shows it, Lumo is told that a denial may be the guard's and is not to be retried in another form, and
+  the reason reaches it with the next message.
 - **A warning when the CLI could not save the session.** `session_writes_lost` says whether the disk or its
   quota was full, and whether the transcript or `~/.claude.json` lost changes.
 
 ### Changed
 - **The floor is 2026.2 (build 262.8665.258); the range runs to 263.\*.** 2025.3 and 2026.1 are no longer
   supported: the RPC API the split rests on is internal there, and the plugin uses no internal API.
+- **No deprecated or internal platform API on 2026.3.** Opening an editor, finding an executable on `PATH` and
+  the GitHub tools' token go through the replacements 2026.3 names; the GitHub tools still use the account
+  signed in under Settings ▸ Version Control ▸ GitHub. The plugin verifier fails the build on either kind of
+  usage, across 2026.2 and 2026.3.
 - **Protocol baseline advanced to `claude` 2.1.358 / SDK 0.3.358.** `./gradlew checkDrift` green; the surface
   gained `session_writes_lost`, and the host-sent `get_task_output`, `mcp_read_resource` and
   `set_has_subscribers` are triaged as not ours to answer.
@@ -71,7 +77,8 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   output is coalesced and edits are diffed off the EDT; prompts are written to the CLI off the EDT; the page is
   assembled once per IDE as one script; restoring a chat reads its transcript from the end; agent transcripts
   are tailed from their last offset; background-task output is kept in a ring; the quota is polled every 3 s
-  and at each message boundary; the MCP helper JVMs start small.
+  and at each message boundary; the MCP helper JVMs start small; an edit's snapshot is capped at 1 MB and the
+  snapshot store is bounded by size.
 - **Smaller MCP answers.** `read_file` splits its budget between the files of a batch; `search_text` and
   `project_problems` group by file; every `max` a tool takes has a ceiling; commit rows are abbreviated and
   working-tree diffs built file by file; the services listing is trimmed.
@@ -83,9 +90,9 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   collapsed, whose Copy copies the command alone; the call's other arguments are a block apart. A restored
   session draws it the same way.
 - **Libraries.** DOMPurify 3.4.16, highlight.js 11.12.0, marked 18.0.14. Build: Kotlin 2.4, a JDK 25
-  toolchain, Gradle 9.7.1, IntelliJ Platform Gradle Plugin 2.19.0, detekt 2.0.0-alpha.6, Spotless 8.10.2,
+  toolchain, Gradle 9.8.2, IntelliJ Platform Gradle Plugin 2.19.0, detekt 2.0.0-alpha.6, Spotless 8.10.4,
   JUnit 6.1.3. kotlinx-serialization is no longer bundled; the platform's copy is used. The npm toolchain
-  stays on its locked versions.
+  is build-time only: nothing from it ships.
 
 ### Fixed
 - **The trust dialog no longer reappears every 3 s after *Cancel*,** and **a CLI that crashes on start is no
@@ -102,6 +109,11 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
 - **One malformed MCP frame no longer takes an MCP server down**, frame headers are bounded, and the bridge's
   reply thread stays alive.
 - **`run_configuration` reports the exit code of the run it started.**
+- **`workflow_runs` lists the GitHub Actions runs again**, instead of answering zero for every branch.
+- **`inspect` runs every inspection of the profile.** One that must run under the daemon's progress, such as
+  *Annotator*, no longer fails the whole call.
+- **`vulnerable_dependencies` no longer answers zero on 2026.3**, where the findings sit in the *Security* tab
+  and the IDE does not hand them to plugins: the answer carries the tab's count and says how to read them.
 - **Batches no longer half-apply.** Every call and every batch item gets an answer whatever the tool throws,
   and folded batch results settle clean items as successes.
 - **A control request always completes**, even on a malformed reply or a long run.
@@ -125,6 +137,7 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
 
 ### Security
 - **A renewed credential is kept when the keyring refuses the write**, instead of being wiped.
+- **The sign-in link is kept out of the debug log.**
 - **An MCP admission credit is granted only after the spawn succeeds, and it expires.**
 - **The token file rotates with an atomic move.**
 - **An API key is verified before it is approved**, and refused when it cannot be verified.
