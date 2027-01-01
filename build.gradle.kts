@@ -19,7 +19,7 @@ group = "dev.lain"
 version = "6.5.0"
 
 val platformBuild = "262.8665.258"
-val serialization = "1.9.0"
+val serialization = "1.13.0"
 val pluginModules =
     listOf("shared", "frontend", "backend", "git", "github", "java", "intellilang", "terminal", "bookmarks", "database", "problems")
 
