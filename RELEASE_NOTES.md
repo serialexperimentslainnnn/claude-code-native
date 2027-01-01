@@ -39,8 +39,10 @@ A CLI that crashes on start is no longer restarted forever. Closed chat tabs no 
 IDE no longer freezes when `claude` stops reading its input, however long the session runs: what the plugin
 sends it is written on a thread of its own, so a busy CLI can no longer lock up the IDE. A prompt with
 attachments is no longer lost when the session cannot start. One malformed message no longer takes an IDE
-server down. `run_configuration` reports the exit code of the run it started, and a batch no longer applies
-half its items. The model menu lists models by name again instead of by their descriptions. If the disk fills
+server down. `run_configuration` reports the exit code of the run it started, `workflow_runs` lists the GitHub
+Actions runs instead of always answering zero, `inspect` no longer fails on a profile with the *Annotator*
+inspection on, `vulnerable_dependencies` no longer answers zero on 2026.3, and a batch no longer applies half
+its items. The model menu lists models by name again instead of by their descriptions. If the disk fills
 up and the CLI cannot save the session, the chat says so. Closing the last chat tab shows the new one. A pinch
 on the trackpad no longer leaves the chat stuck magnified, and *Reload Chat View* in the tool window's ⋮ menu
 redraws it without restarting the IDE. A scratch file keeps the name you give it, even when one with the same
@@ -63,7 +65,8 @@ like a Claude one, and a message sent while Lumo is working waits its turn. The 
 as they are to Claude and drawn as the same cards. What Lumo does not have: quota bars, Remote Control, the
 session-wide diff and turning one MCP server off for a single chat. Every permission Lumo asks for goes through the guard first: the plugin always starts Lumo in its asking mode and
 applies *accept edits* and *bypass permissions* itself. Lumo does not ask to read or search inside the project, to
-use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those.
+use an MCP tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. When a
+call is refused, the chat shows you why and Lumo hears it with your next message: its protocol carries no reason.
 
 **The chat page works from the keyboard and with a screen reader.** Tool cards open and close from the
 keyboard, menus and the attach menu can be driven without a mouse, toggles announce their state, pressing

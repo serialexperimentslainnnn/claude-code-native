@@ -55,7 +55,9 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
   are applied by the plugin, as for Claude. Lumo does not ask to read or search inside the project, to use an MCP
   tool marked read-only, or for what your own Lumo rules allow, so the guard does not see those. A grant is always
   a one-time allow, *Always allow* covers a Lumo tool only when it is provably the built-in it resembles, and an
-  edited input is refused, since Lumo would run the original.
+  edited input is refused, since Lumo would run the original. Lumo's protocol carries no reason for a refusal:
+  the chat shows it, Lumo is told that a denial may be the guard's and is not to be retried in another form, and
+  the reason reaches it with the next message.
 - **A warning when the CLI could not save the session.** `session_writes_lost` says whether the disk or its
   quota was full, and whether the transcript or `~/.claude.json` lost changes.
 
@@ -102,6 +104,11 @@ backend, beside the project, joined by the platform's RPC. **This release needs 
 - **One malformed MCP frame no longer takes an MCP server down**, frame headers are bounded, and the bridge's
   reply thread stays alive.
 - **`run_configuration` reports the exit code of the run it started.**
+- **`workflow_runs` lists the GitHub Actions runs again**, instead of answering zero for every branch.
+- **`inspect` runs every inspection of the profile.** One that must run under the daemon's progress, such as
+  *Annotator*, no longer fails the whole call.
+- **`vulnerable_dependencies` no longer answers zero on 2026.3**, where the findings sit in the *Security* tab
+  and the IDE does not hand them to plugins: the answer carries the tab's count and says how to read them.
 - **Batches no longer half-apply.** Every call and every batch item gets an answer whatever the tool throws,
   and folded batch results settle clean items as successes.
 - **A control request always completes**, even on a malformed reply or a long run.
